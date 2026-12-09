@@ -14,7 +14,7 @@ This repository hosts the releases (Android APK) and notes for the port. **No ga
 | Touch controls and gamepad | ✅ |
 | Resolution 1280×720 | ✅ |
 | Resolution 960×540 | ✅ Beta |
-| Resolution 854×480 / 640×360 | ⚠️ Experimental (intro movie fix included) |
+| Resolution 854×480 / 640×360 | ⚠️ Experimental (map/HUD fixed, intro movie fix included) |
 | Adreno (Turnip) | ✅ |
 | Mali (PanVK) | ✅ Beta (block artifacts fixed, tested on Pixel 7 Pro) |
 | Frame rate | up to 60 FPS, depending on the phone and settings |
@@ -22,6 +22,8 @@ This repository hosts the releases (Android APK) and notes for the port. **No ga
 ## What's new
 
 - **Mali support:** the moving block artifacts on PanVK are gone (a memory barrier after every render pass, on by default on Mali). Faster Mali rendering (no per-draw pass breaks).
+- **Map and HUD fit at every resolution:** the game lays out its 2D layer from the real screen size (2D fix from B4S-Android), so the map is no longer too big or too small at 360p / 480p / 540p.
+- **Performance overlay:** FPS, GPU/CPU load and temperature, battery; top-left, with an on/off switch on Home.
 - **Low resolutions:** 480p and 360p presets; the white intro movie below 540p is fixed (render-target size fix from B4S-Android).
 - **Launcher:** new violet theme and original icon, no game artwork inside the APK. Home has a one-tap resolution row and an **Edit layout** mode: hold a part to move it, hide it or change its spacing.
 - **Driver downloads:** PanVK faux123 and PanVK Mesa 27 (JimVulkan) for Mali, Turnip builds for Adreno, right in Settings → Driver.
