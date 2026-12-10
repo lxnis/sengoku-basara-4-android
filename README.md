@@ -1,64 +1,59 @@
-# Sengoku Basara 4 Sumeragi on Android
+# Sengoku Basara 4 Sumeragi for Android
 
-Sengoku Basara 4 Sumeragi (PS4, CUSA01159, JP v01.02) running natively on Android phones: the original x86-64 game code runs through FEXCore, graphics through Vulkan (Turnip on Adreno, PanVK on Mali, or the phone's driver), audio through the runtime's NGS2 mixer.
+A port of **Sengoku Basara 4 Sumeragi** (PS4, CUSA01159, JP v01.02) to Android phones and tablets. The game's
+x86-64 code runs through FEXCore, the graphics through Vulkan (shadPS4's GPU code), the sound through the
+runtime's own NGS2 mixer.
 
-This repository hosts the releases (Android APK) and notes for the port. **No game files are included or distributed.** You need your own dump of the game from your own console.
+**No game files are included or distributed. You need your own dump of the game.**
+
+APKs are under [Releases](../../releases). This repository also holds the source of the port (GPL-2.0-or-later):
+the build scripts, the launcher, and the changes to the runtime (`patches/`, see SOURCES.md and BUILD.md).
+
+## What you need
+
+- An ARM64 Android phone or tablet, 8 GB RAM or more recommended
+- A Vulkan 1.3 driver: Adreno with Turnip (best), Mali with PanVK (beta); drivers can be downloaded in the launcher
+- Your own dump of CUSA01159 with **update 01.02**, as a folder or as fake-signed .pkg files (base game + update)
 
 ## Status
 
-| Feature | Status |
-| --- | --- |
-| Boot, menus, story, gameplay | ✅ |
-| Sound (NGS2) | ✅ |
-| Save data | ✅ |
-| Touch controls and gamepad | ✅ |
-| Resolution 1280×720 | ✅ |
-| Resolution 960×540 | ✅ Beta |
-| Resolution 854×480 / 640×360 | ⚠️ Experimental (map/HUD fixed, intro movie fix included) |
-| Adreno (Turnip) | ✅ |
-| Mali (PanVK) | ✅ Beta (block artifacts fixed, tested on Pixel 7 Pro) |
-| Frame rate | up to 60 FPS, depending on the phone and settings |
+- Boot, menus, battles, sound, saves, touch and gamepad controls work
+- Resolutions: 720p, 1080p; 540p beta; 480p and 360p experimental; 2K (2560×1440) experimental for fast GPUs
+- Widescreen (Hor+) for phones wider than 16:9
+- Play straight from .pkg files (no 30 GB unpack), DLC packages, cheats (1 Hit Kill, BASARA, Sengoku Drive, High Jump)
 
-## What's new
+## Tested devices
+- Mali-G615 (PanVK)
+- Mali-G710, Pixel 7 Pro (PanVK)
+- Snapdragon 8 Gen 2 / Adreno 740, Xiaomi Pad 6S Pro (Turnip)
 
-- **Mali support:** the moving block artifacts on PanVK are gone (a memory barrier after every render pass, on by default on Mali). Faster Mali rendering (no per-draw pass breaks).
-- **Map and HUD fit at every resolution:** the game lays out its 2D layer from the real screen size (2D fix from B4S-Android), so the map is no longer too big or too small at 360p / 480p / 540p.
-- **Performance overlay:** FPS, GPU/CPU load and temperature, battery; top-left, with an on/off switch on Home.
-- **Low resolutions:** 480p and 360p presets; the white intro movie below 540p is fixed (render-target size fix from B4S-Android).
-- **Launcher:** new violet theme and original icon, no game artwork inside the APK. Home has a one-tap resolution row and an **Edit layout** mode: hold a part to move it, hide it or change its spacing.
-- **Driver downloads:** PanVK faux123 and PanVK Mesa 27 (JimVulkan) for Mali, Turnip builds for Adreno, right in Settings → Driver.
+## Build
 
-## Requirements
+See BUILD.md. Short version: clone zFitness/gow3_android and B4S-Android at the commits in SOURCES.md next to the
+scripts, apply `patches/`, then `BSR_VERSION=0.4.0 bash bsr_android_apk.sh`.
 
-- Android phone with a Vulkan 1.3 driver:
-  - **Adreno (Snapdragon):** Turnip recommended.
-  - **Mali (MediaTek Dimensity / Helio, Google Tensor, Exynos):** PanVK (faux123 or JimVulkan Mesa 27). The stock Mali driver is not supported (it lacks VK_EXT_robustness2).
-- 8 GB RAM or more recommended (the texture budget is picked from the phone's RAM automatically).
-- Your own dump of Sengoku Basara 4 Sumeragi (CUSA01159, update 01.02).
+## Support
 
-## Driver tips
+If this port helps you, you can support my work. Donations are for my time on the open-source launcher and runtime
+patches; they don't buy the game, any game files or any feature.
 
-- Adreno 6xx / 7xx (Snapdragon 8 Gen 3 and older, 8s Gen 3, 7 Gen …): Turnip standard build.
-- Adreno 8xx (Snapdragon 8 Elite, Adreno 810 …): Turnip A8xx build.
-- Old kernels (4.19) such as Snapdragon 865/870 phones may crash with recent Turnip builds.
-- Mali-G710 (Pixel 7 / 7 Pro): PanVK faux123 v1.1.9 tested.
-- Mali on MediaTek: PanVK Mesa 27 (JimVulkan r10) runs; the block fix is not yet confirmed there.
-
-## Install
-
-1. Download the APK from **Releases**.
-2. Install it and open the launcher.
-3. Point the launcher to your own `CUSA01159` game folder.
-4. On Home pick a resolution (720p recommended on strong phones, 540p on most, 480p / 360p on weak ones), pick the GPU driver, and press **Launch**.
+- Saweria (QRIS, GoPay, OVO, DANA; for Indonesia): https://saweria.co/quinaport
+- PayPal: https://paypal.me/anisadanial
+- USDT on Solana (SPL, send on the Solana network only): 9xAs88mShwMJ1WykfyN7Yyma8Q9ryK9zcvJe9C8ewpks
 
 ## Community
 
-Telegram group (updates, bug reports, discussion): https://t.me/+6hcocLiKroc0OWFl
+Telegram: https://t.me/+6hcocLiKroc0OWFl
 
-## Credits and license
+## Credits
 
-- Based on **gow3_android** by zFitness — https://github.com/zFitness/gow3_android — licensed GPL-2.0-or-later. This port's changes are under the same license.
-- Fixes ported from **B4S-Android** (dezer04), **Basara-4-Sumeragi-Native-PC** (krixsan) and **basara4-native-pc** (Razz), all GPL-2.0-or-later; **SpartanPort** (Felipe Prado) and the bloodborne_pc line before it.
-- Mesa (Turnip, PanVK), FEX-Emu, shadPS4 and their contributors; PanVK Android builds by faux123 and JimVulkan.
+Port by Quina. Special thanks to **PotatoRecomp**.
 
-Sengoku Basara 4 Sumeragi © CAPCOM CO., LTD. This project is not affiliated with or endorsed by Capcom or Sony Interactive Entertainment.
+Based on [gow3_android](https://github.com/zFitness/gow3_android) by zFitness (GPL-2.0-or-later). Uses work from
+B4S-Android (PotatoRecomp / DeZer04), Basara-4-Sumeragi-Native-PC (krixsan), Q8Despair, basara4-native-pc (Razz),
+SpartanPort (Felipe Prado) and the bloodborne_pc line, all GPL-2.0-or-later; shadPS4, FEX-Emu, Mesa (Turnip,
+PanVK). Full list in NOTICE.md.
+
+This port's changes are under the same licence: GPL-2.0-or-later (LICENSE).
+
+Sengoku Basara 4 Sumeragi © CAPCOM CO., LTD. Not affiliated with Capcom or Sony Interactive Entertainment.
