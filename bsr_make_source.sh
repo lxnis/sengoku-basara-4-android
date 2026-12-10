@@ -23,7 +23,7 @@ b4s=$here/B4S-Android
 
 echo "== 1. Skrip dan sumber launcher -> $target"
 files=(bsr_android_apk.sh bsr_android_patch.py bsr_recomp_patch.py bsr_launcher.py bsr_pkg_import.kt
-       bsr_home_ui2.kt bsr_cheats_tab.kt bsr_cheats_pane.java bsr_hud3.java bsr_bebas_neue.ttf bsr_bebas_neue_OFL.txt
+       bsr_home_ui2.kt bsr_cheats_tab.kt bsr_cheats_pane.java bsr_hud3.java bsr_quina_recomp.java bsr_bebas_neue.ttf bsr_bebas_neue_OFL.txt
        bsr_make_source.sh dmc_android_apk.sh re4_android_patch.py tr_android_patch.py tde_android_patch.py
        sds_android_patch.py)
 cp -f "$here/bsr_readme.md" "$target/README.md" # the repository's page (bsr_readme.md next to this script)

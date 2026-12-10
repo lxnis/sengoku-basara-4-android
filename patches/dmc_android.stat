@@ -130,16 +130,16 @@
  src/runtime_kr.c                                                                             |  205 ++++++++++
  src/runtime_memory.c                                                                         |   57 ++-
  src/runtime_ngs2.c                                                                           |  953 +++++++++++++++++++++++++++++++++++++++++++
- src/runtime_pad.c                                                                            |   11 +
+ src/runtime_pad.c                                                                            |  111 ++++-
  src/runtime_pkgfs.c                                                                          | 2074 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  src/runtime_re4.c                                                                            |  151 +++++++
  src/runtime_sds.c                                                                            |  693 +++++++++++++++++++++++++++++++
- src/runtime_services.c                                                                       |    2 +-
+ src/runtime_services.c                                                                       |   18 +-
  src/runtime_tde.c                                                                            |   67 +++
  src/runtime_thread.c                                                                         |   60 ++-
  src/runtime_tr.c                                                                             |  777 +++++++++++++++++++++++++++++++++++
  src/runtime_wa.c                                                                             |  497 +++++++++++++++++++++++
  tools/android/build_bionic.sh                                                                |    2 +-
- tools/android/device/run-bionic.sh                                                           |  441 +++++++++++++++++++-
+ tools/android/device/run-bionic.sh                                                           |  446 +++++++++++++++++++-
  tools/android/runtime/runtime-manifest.bionic.json                                           |    4 +-
- 144 files changed, 15644 insertions(+), 352 deletions(-)
+ 144 files changed, 15754 insertions(+), 363 deletions(-)

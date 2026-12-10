@@ -228,6 +228,12 @@ RUN_NEW = r'''    # bsr-android-recomp: BSR_RECOMP=1 (bsr.env) runs the game's c
 ''' + RUN_OLD
 
 
+QUINA_OLD = '    if [ -n "${BSR_RECOMP:-}" ] && [ "$BSR_RECOMP" != 0 ]; then\n'
+QUINA_NEW = ('    bsr_quina_mod=$files/quina_b4s/bsr_recomp.so # bsr-android-quina: the module of a personal APK\n'
+             '    if [ -f "$bsr_quina_mod" ] && [ "${BSR_RECOMP:-}" != 0 ]; then\n'
+             '        BSR_RECOMP=$bsr_quina_mod # wins over a module in Download; BSR_RECOMP=0 in bsr.env still turns it off\n'
+             '    fi\n') + QUINA_OLD
+
 def read(path):
     raw = path.read_bytes().decode('utf-8')
     crlf = '\r\n' in raw
@@ -340,6 +346,15 @@ def main():
             sys.exit('STOP: run-bionic.sh: the Basara pacing block is missing (run bsr_android_patch.py first)')
         write(path, replace_once(text, RUN_OLD, RUN_NEW, 'run-bionic.sh recomp'), crlf)
         print('tools/android/device/run-bionic.sh: patched (BSR_RECOMP in bsr.env)')
+    # bsr-android-quina: a personal APK (bsr_android_apk.sh with BSR_PERSONAL=1) installs the player's own module at
+    # files/quina_b4s/bsr_recomp.so (QuinaRecomp.java); it is used unless bsr.env says BSR_RECOMP=0. Under /data the
+    # bridge loads it in place (no copy at every start).
+    text, crlf = read(path)
+    if 'bsr-android-quina' in text:
+        print('tools/android/device/run-bionic.sh (module of the personal APK): already patched')
+    else:
+        write(path, replace_once(text, QUINA_OLD, QUINA_NEW, 'run-bionic.sh personal module'), crlf)
+        print('tools/android/device/run-bionic.sh: patched (files/quina_b4s/bsr_recomp.so of a personal APK)')
 
 
 if __name__ == '__main__':

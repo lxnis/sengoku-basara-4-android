@@ -14620,10 +14620,103 @@ index 0000000..03b9ef2
 +    return enabled ? RUNTIME_LOOKUP(exports, name) : 0;
 +}
 diff --git a/src/runtime_pad.c b/src/runtime_pad.c
-index e7a712e..91e8159 100644
+index e7a712e..c3db936 100644
 --- a/src/runtime_pad.c
 +++ b/src/runtime_pad.c
-@@ -430,6 +430,16 @@ static ABI int32_t pad_open(int32_t user, int32_t type, int32_t index, const voi
+@@ -310,6 +310,76 @@ static void read_inject(void) {
+     fclose(f);
+     log_pad_state();
+ }
++/* bsr-android-pad2: player 2 from GOW3_PAD2_FILE (same tokens as GOW3_PAD_FILE). The file exists while the
++ * launcher has a second gamepad; user 2 is logged in only then (runtime_services.c). */
++#define PAD2_HANDLE 2
++#define PAD2_USER 2
++static struct { uint32_t buttons; int stick[4]; int trigger[2]; int present; } p2={0,{-1,-1,-1,-1},{-1,-1},0};
++static int p2_opened;
++static void read_inject2(void) {
++    static const char *path; static int checked; static uint64_t last_check; static struct timespec mtime;
++    if (!checked) { path=getenv("GOW3_PAD2_FILE"); checked=1; }
++    if (!path || !*path) return;
++    uint64_t now=now_us();
++    if (now-last_check<20000) return;
++    last_check=now;
++    struct stat st;
++    if (stat(path,&st)!=0) {
++        if (p2.present) puts("Runtime: player 2 gamepad gone");
++        p2.present=0; p2.buttons=0; mtime=(struct timespec){0,0};
++        for (int i=0;i<4;++i) p2.stick[i]=-1;
++        for (int i=0;i<2;++i) p2.trigger[i]=-1;
++        return;
++    }
++    if (!p2.present) puts("Runtime: player 2 gamepad connected");
++    p2.present=1;
++    if (st.st_mtim.tv_sec==mtime.tv_sec && st.st_mtim.tv_nsec==mtime.tv_nsec) return;
++    mtime=st.st_mtim;
++    FILE *f=fopen(path,"r");
++    if (!f) return;
++    static const char *sticks[]={"lx=","ly=","rx=","ry="};
++    static const char *triggers[]={"l2=","r2="};
++    p2.buttons=0;
++    for (int i=0;i<4;++i) p2.stick[i]=-1;
++    for (int i=0;i<2;++i) p2.trigger[i]=-1;
++    char token[64];
++    while (fscanf(f,"%63s",token)==1) {
++        if (!strcmp(token,"touchpad_left") || !strcmp(token,"touchpad_right")) p2.buttons|=BTN_TOUCHPAD;
++        for (size_t i=0;i<sizeof(ps_names)/sizeof(*ps_names);++i) if (!strcmp(token,ps_names[i].name)) p2.buttons|=ps_names[i].ps;
++        for (int i=0;i<4;++i) if (!strncmp(token,sticks[i],3)) { int v=atoi(token+3); p2.stick[i]=v<0 ? 0 : v>255 ? 255 : v; }
++        for (int i=0;i<2;++i) if (!strncmp(token,triggers[i],3)) { int v=atoi(token+3); p2.trigger[i]=v<0 ? 0 : v>255 ? 255 : v; }
++    }
++    fclose(f);
++}
++/* For runtime_services.c: is user 2 logged in (a second gamepad there)? */
++int runtime_pad2_present(void) {
++    pthread_mutex_lock(&lock);
++    read_inject2();
++    const int present=p2.present;
++    pthread_mutex_unlock(&lock);
++    return present;
++}
++static void sample2(PadData *d) {
++    read_inject2();
++    memset(d,0,sizeof(*d));
++    d->left_x=d->left_y=d->right_x=d->right_y=128;
++    d->orientation[3]=1.0f;
++    d->connected=(uint8_t)p2.present; d->connected_count=1;
++    d->timestamp=now_us();
++    if (!p2.present || gow3gpu_overlay_captures_input()) return;
++    d->buttons=p2.buttons;
++    if ((d->buttons & BTN_TOUCHPAD)) touch_click(d,1);
++    if (p2.trigger[0]>0) d->l2=(uint8_t)p2.trigger[0];
++    if (p2.trigger[1]>0) d->r2=(uint8_t)p2.trigger[1];
++    if (d->buttons & BTN_L2) d->l2=255;
++    if (d->buttons & BTN_R2) d->r2=255;
++    if (d->l2>30) d->buttons|=BTN_L2;
++    if (d->r2>30) d->buttons|=BTN_R2;
++    uint8_t *axes[4]={&d->left_x,&d->left_y,&d->right_x,&d->right_y};
++    for (int i=0;i<4;++i) if (p2.stick[i]>=0) *axes[i]=(uint8_t)p2.stick[i];
++}
++static int bad_handle(int32_t handle) { return handle==PAD2_HANDLE ? !p2_opened : (handle!=PAD_HANDLE || !opened); }
++
+ /* GOW3_PAD_RECORD=<file>: F9 starts and stops recording the pad state (gamepad or keyboard) with
+  * the time since F9; GOW3_PAD_REPLAY=<file> plays such a recording back, started by the token
+  * "replay" in GOW3_PAD_FILE (scripted tests repeat a route the player ran once). Lines: ms buttons
+@@ -420,6 +490,15 @@ static ABI int32_t pad_init(void) { pthread_mutex_lock(&lock); initialized=1; pt
+ static ABI int32_t pad_open(int32_t user, int32_t type, int32_t index, const void *param) {
+     (void)param;
+     if (!initialized) return ERR_NOT_INITIALIZED;
++    if (user==PAD2_USER) { /* bsr-android-pad2 */
++        if ((type!=0 && type!=2) || index) return ERR_INVALID_ARG;
++        pthread_mutex_lock(&lock);
++        int already2=p2_opened; p2_opened=1;
++        pthread_mutex_unlock(&lock);
++        if (already2) return ERR_ALREADY_OPENED;
++        puts("Runtime: pad opened for user 2 (second gamepad)");
++        return PAD2_HANDLE;
++    }
+     if (user!=1) return ERR_INVALID_ARG;
+     if (type!=0 && type!=2) return ERR_INVALID_ARG; /* standard / special port */
+     if (index) return ERR_INVALID_ARG;
+@@ -430,27 +509,40 @@ static ABI int32_t pad_open(int32_t user, int32_t type, int32_t index, const voi
      puts("Runtime: pad opened for user 1 (SDL gamepad or keyboard)");
      return PAD_HANDLE;
  }
@@ -14631,6 +14724,7 @@ index e7a712e..91e8159 100644
 + * there is none, so it must report "no handle" until the pad is really open. */
 +static ABI int32_t pad_get_handle(int32_t user, int32_t type, int32_t index) {
 +    if (!initialized) return ERR_NOT_INITIALIZED;
++    if (user==PAD2_USER && (type==0 || type==2) && !index) return p2_opened ? PAD2_HANDLE : (int32_t)0x80920008; /* bsr-android-pad2 */
 +    if (user!=1 || (type!=0 && type!=2) || index) return (int32_t)0x80920008; /* DEVICE_NO_HANDLE */
 +    pthread_mutex_lock(&lock);
 +    const int is_open=opened;
@@ -14638,9 +14732,67 @@ index e7a712e..91e8159 100644
 +    return is_open ? PAD_HANDLE : (int32_t)0x80920008;
 +}
  static ABI int32_t pad_close(int32_t handle) {
-     if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
+-    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
++    if (bad_handle(handle)) return ERR_INVALID_HANDLE;
++    if (handle==PAD2_HANDLE) { p2_opened=0; return 0; } /* bsr-android-pad2 */
      opened=0; return 0;
-@@ -516,6 +526,7 @@ static ABI int32_t pad_light_bar(int32_t handle, const uint8_t *rgb) {
+ }
+ static ABI int32_t pad_read_state(int32_t handle, PadData *data) {
+-    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
++    if (bad_handle(handle)) return ERR_INVALID_HANDLE;
+     if (!data) return ERR_INVALID_ARG;
+     pthread_mutex_lock(&lock);
+-    sample(data); ++reads;
++    if (handle==PAD2_HANDLE) sample2(data); else sample(data); /* bsr-android-pad2 */
++    ++reads;
+     pthread_mutex_unlock(&lock);
+     return 0;
+ }
+ /* Buffered read: the port samples once per call, so one entry is returned. */
+ static ABI int32_t pad_read(int32_t handle, PadData *data, int32_t count) {
+-    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
++    if (bad_handle(handle)) return ERR_INVALID_HANDLE;
+     if (!data || count<1 || count>64) return ERR_INVALID_ARG;
+     pad_read_state(handle,data);
+     return 1;
+ }
+ static ABI int32_t pad_info(int32_t handle, ControllerInfo *info) {
+-    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
++    if (bad_handle(handle)) return ERR_INVALID_HANDLE;
+     if (!info) return ERR_INVALID_ARG;
+     memset(info,0,sizeof(*info));
+     info->pixel_density=44.86f; info->resolution_x=1920; info->resolution_y=943;
+@@ -459,6 +551,7 @@ static ABI int32_t pad_info(int32_t handle, ControllerInfo *info) {
+     pthread_mutex_lock(&lock);
+     current_gamepad();
+     info->connected_count=connected_count ? connected_count : 1;
++    if (handle==PAD2_HANDLE) { read_inject2(); info->connected=(uint8_t)p2.present; info->connected_count=1; } /* bsr-android-pad2 */
+     pthread_mutex_unlock(&lock);
+     return 0;
+ }
+@@ -496,8 +589,9 @@ static void rumble_report(uint8_t strong, uint8_t weak, unsigned percent) {
+ }
+ 
+ static ABI int32_t pad_vibration(int32_t handle, const uint8_t *param) {
+-    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
++    if (bad_handle(handle)) return ERR_INVALID_HANDLE;
+     if (!param) return ERR_INVALID_ARG;
++    if (handle==PAD2_HANDLE) return 0; /* bsr-android-pad2: no rumble for player 2 */
+     pthread_mutex_lock(&lock);
+     SDL_Gamepad *g=current_gamepad();
+     const unsigned percent=(unsigned)gow3gpu_vibration_percent();
+@@ -507,15 +601,16 @@ static ABI int32_t pad_vibration(int32_t handle, const uint8_t *param) {
+     pthread_mutex_unlock(&lock);
+     return 0;
+ }
+-static ABI int32_t pad_ok_handle(int32_t handle) { return handle==PAD_HANDLE && opened ? 0 : ERR_INVALID_HANDLE; }
++static ABI int32_t pad_ok_handle(int32_t handle) { return bad_handle(handle) ? ERR_INVALID_HANDLE : 0; } /* bsr-android-pad2 */
+ static ABI int32_t pad_ok_handle_flag(int32_t handle, uint8_t flag) { (void)flag; return pad_ok_handle(handle); }
+ 
+ static ABI int32_t pad_light_bar(int32_t handle, const uint8_t *rgb) {
+-    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
++    if (bad_handle(handle)) return ERR_INVALID_HANDLE;
+     (void)rgb; return 0;
  }
  static const RuntimeExport exports[]={
      {"scePadSetLightBar",pad_light_bar}, {"scePadResetLightBar",pad_ok_handle},
@@ -17585,10 +17737,48 @@ index 0000000..88c8aaf
 +    return 0;
 +}
 diff --git a/src/runtime_services.c b/src/runtime_services.c
-index 8ecc835..66a681c 100644
+index 8ecc835..e154cce 100644
 --- a/src/runtime_services.c
 +++ b/src/runtime_services.c
-@@ -585,7 +585,7 @@ static ABI int32_t save_result(unsigned char *out) {
+@@ -49,16 +49,19 @@ static void note(const char *what) { printf("Runtime: %s\n",what); }
+ 
+ /* ---- UserService ---- */
+ static int login_event_pending=1;
++int runtime_pad2_present(void); /* bsr-android-pad2: runtime_pad.c */
++static int user2_reported; /* bsr-android-pad2: user 2 logged in as the game last heard it */
+ static ABI int32_t user_initialize(const void *params) { (void)params; note("UserService initialized (user 1 logged in)"); return 0; }
+ static ABI int32_t user_terminate(void) { return 0; }
+ static ABI int32_t user_initial(int32_t *id) { if (!id) return USER_INVALID_ARGUMENT; *id=USER_ID; return 0; }
+ static ABI int32_t user_list(int32_t *ids) {
+     if (!ids) return USER_INVALID_ARGUMENT;
+-    ids[0]=USER_ID; ids[1]=ids[2]=ids[3]=-1; return 0;
++    ids[0]=USER_ID; ids[1]=runtime_pad2_present() ? 2 : -1; ids[2]=ids[3]=-1; return 0; /* bsr-android-pad2 */
+ }
+ static ABI int32_t user_name(int32_t id,char *name,uint64_t size) {
+-    if (id!=USER_ID || !name) return USER_INVALID_ARGUMENT;
++    if ((id!=USER_ID && id!=2) || !name) return USER_INVALID_ARGUMENT;
+     const char *value=getenv("GOW3_USER_NAME") ? getenv("GOW3_USER_NAME") : "Hunter";
++    if (id==2) value="Player 2"; /* bsr-android-pad2 */
+     if (strlen(value)+1>size) return (int32_t)0x8096000a; /* BUFFER_TOO_SHORT */
+     strcpy(name,value); return 0;
+ }
+@@ -67,7 +70,14 @@ static ABI int32_t user_event(int32_t *event) {
+     pthread_mutex_lock(&lock);
+     int pending=login_event_pending; login_event_pending=0;
+     pthread_mutex_unlock(&lock);
+-    if (!pending) return USER_NO_EVENT;
++    if (!pending) { /* bsr-android-pad2: user 2 logs in and out with the second gamepad */
++        const int now2=runtime_pad2_present();
++        if (now2==user2_reported) return USER_NO_EVENT;
++        user2_reported=now2;
++        printf("Runtime: user 2 %s\n", now2 ? "logged in" : "logged out");
++        event[0]=now2 ? 0 : 1; event[1]=2; /* LOGIN / LOGOUT */
++        return 0;
++    }
+     event[0]=0; event[1]=USER_ID; /* LOGIN */
+     return 0;
+ }
+@@ -585,7 +595,7 @@ static ABI int32_t save_result(unsigned char *out) {
      char *dir; unsigned char *param;
      memcpy(&dir,out+16,8); memcpy(&param,out+24,8);
      const char *name=save_dialog.dir_count && !save_dialog.result ? save_dialog.dirs[0] : "";
@@ -19093,10 +19283,10 @@ index 38ea7e6..21d9bc4 100644
      -o "$out/bin/gow3-probe"
  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/android/build/kgsl_chip_id.c -pie \
 diff --git a/tools/android/device/run-bionic.sh b/tools/android/device/run-bionic.sh
-index 17bc475..312433b 100755
+index 17bc475..358ae08 100755
 --- a/tools/android/device/run-bionic.sh
 +++ b/tools/android/device/run-bionic.sh
-@@ -57,10 +57,229 @@ if [ -f "$launch_env" ]; then
+@@ -57,13 +57,233 @@ if [ -f "$launch_env" ]; then
      done
      echo "Derived patches: ${GOW3_PATCH_STATUS:-unknown}; ${GOW3_PATCHES:-none}; DMEM ${GOW3_DMEM_MB:-?}MiB, vblank ${GOW3_VBLANK_HZ:-?}Hz"
  fi
@@ -19326,7 +19516,11 @@ index 17bc475..312433b 100755
  # 震动回程：游戏把缩放后的强度写此文件(atomic rename，见 runtime_pad.c pad_vibration)，
  # PadBridge 以 40ms 轮询并驱动 InputDevice 振动；缺失=无震动，不影响其余桥。
  export GOW3_PAD_RUMBLE_FILE="$base/android-pad.rumble"
-@@ -82,7 +301,7 @@ export GOW3_FULLSCREEN=1 GOW3_UPSCALER=$upscaler
++export GOW3_PAD2_FILE="$base/android-pad2.state" # bsr-android-pad2: the second gamepad (launcher)
+ export GOW3_IME_FILE="$base/ime.request"
+ # 存档/读档/删除列表的请求文件(design: launcher 以原生对话框接管呈现,不再由 overlay 自绘)。
+ export GOW3_SAVE_DIALOG_FILE="$base/save-dialog.request"
+@@ -82,7 +302,7 @@ export GOW3_FULLSCREEN=1 GOW3_UPSCALER=$upscaler
  # SettingsDialog.SCENE_SIZES 同源；unknown/native → 游戏原生 1920x1080。
  render_res=1920x1080
  case $(setting render_resolution) in
@@ -19335,7 +19529,7 @@ index 17bc475..312433b 100755
      900p) render_res=1600x900 ;; 1080p) render_res=1920x1080 ;; 1440p) render_res=2560x1440 ;;
      1800p) render_res=3200x1800 ;; 4K) render_res=3840x2160 ;;
  esac
-@@ -111,6 +330,130 @@ export GOW3_OUTPUT_RES=$screen GOW3_LIVE_RES=0
+@@ -111,6 +331,130 @@ export GOW3_OUTPUT_RES=$screen GOW3_LIVE_RES=0
  # scaled_session 标记 + camera 常量就绪前的场景尺寸回退（真实值见上方 render_res 映射）。
  # 桌面 live 路径在 Android 不可达（本脚本恒导出 GOW3_RENDER_RES）。
  export GOW3_RENDER_RES=$render_res
@@ -19466,7 +19660,7 @@ index 17bc475..312433b 100755
  # GPU 内存是手机的系统 RAM，和游戏的 DMEM 及 Android 共享；纹理收集器按预算工作，
  # 空闲的游戏内存拷贝延后回收。
  # DMEM 基线与 launch_env.py --base-dmem 7104 一致（launcher 同样用 7104）（release 补丁要求 7104MiB）；运行前派生出的
-@@ -120,6 +463,88 @@ export GOW3_GC_BUDGET_MB=${GOW3_GC_BUDGET_MB:-4096} GOW3_VRAM_IDLE_SECONDS=${GOW
+@@ -120,6 +464,92 @@ export GOW3_GC_BUDGET_MB=${GOW3_GC_BUDGET_MB:-4096} GOW3_VRAM_IDLE_SECONDS=${GOW
  # VSync（vsync=1）：app 每帧至少显示一个刷新周期、按序（app 里的 FIFO：libgow3gpu 在 HELLO 里
  # 声明，gow3_present_proto.h）；0：显示最新帧，一个刷新周期里完成的帧被跳过。
  if [ "$(setting vsync)" = 1 ]; then export GOW3_VSYNC=1; else export GOW3_VSYNC=0; fi
@@ -19508,6 +19702,10 @@ index 17bc475..312433b 100755
 +    # bsr-android-recomp: BSR_RECOMP=1 (bsr.env) runs the game's code from the recompiled module the player
 +    # made from their own eboot (B4S-Android's lifter), at <game folder>/../bsr_recomp.so; BSR_RECOMP=<path>
 +    # for another place. The bridge copies it into the app's files (/sdcard cannot hold code that runs).
++    bsr_quina_mod=$files/quina_b4s/bsr_recomp.so # bsr-android-quina: the module of a personal APK
++    if [ -f "$bsr_quina_mod" ] && [ "${BSR_RECOMP:-}" != 0 ]; then
++        BSR_RECOMP=$bsr_quina_mod # wins over a module in Download; BSR_RECOMP=0 in bsr.env still turns it off
++    fi
 +    if [ -n "${BSR_RECOMP:-}" ] && [ "$BSR_RECOMP" != 0 ]; then
 +        bsr_mod=$BSR_RECOMP
 +        [ "$bsr_mod" = 1 ] && bsr_mod=$(dirname "${GOW3_GAME_DIR:-/nonexistent}")/bsr_recomp.so
@@ -19555,7 +19753,7 @@ index 17bc475..312433b 100755
  
  # ---- 帧生成（change add-native-frame-generation）：gow3_lsfg 引擎（libbloodframe.so）----
  # gow3.ini 的 framegen_* 键在启动期种子到 gow3data/framegen.state（游戏内 250ms watcher
-@@ -180,6 +605,13 @@ if [ -n "$gpu_driver" ]; then
+@@ -180,6 +610,13 @@ if [ -n "$gpu_driver" ]; then
      esac
  fi
  [ -n "${GOW3_VULKAN_DRIVER:-}" ] || echo 'GPU driver: system (stock)'
@@ -19569,7 +19767,7 @@ index 17bc475..312433b 100755
  
  # ---- 声音和画面 ----
  # mixer 把 s16 立体声 48 kHz 写进 app 播放的 FIFO（AudioBridge.java），只在 app 建了它时：
-@@ -219,10 +651,13 @@ if [ "${1:-game}" = game ]; then
+@@ -219,10 +656,13 @@ if [ "${1:-game}" = game ]; then
      # 目录或游戏版本后旧产物仍会被原样加载（app0 却指向另一个版本），所以比对摘要不符即拒绝启动，
      # 而不是把 A 的映像配 B 的 app0 用。
      if [ -n "${GOW3_EBOOT_SHA256:-}" ]; then

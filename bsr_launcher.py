@@ -467,6 +467,12 @@ internal fun BsrWideCard() = BsrToggleCard("bsr_widescreen", "Widescreen",
     "ON fills a phone screen wider than 16:9: more of the battlefield at the sides, nothing stretched. " +
         "Costs about a quarter more GPU work. No effect on 16:9 or squarer screens (tablets). " +
         "Takes effect at the next start.", default = false)
+
+// bsr-android-pad2: dmc.ini bsr_two_pads=1 (off by default): the second gamepad is player 2 (GameActivity, runtime_pad.c).
+@Composable
+internal fun BsrPad2Card() = BsrToggleCard("bsr_two_pads", "2 Players (2 Gamepads)",
+    "ON makes the second connected gamepad player 2 for co-op. Leave OFF when you play alone, so every gamepad " +
+        "stays player 1. Two players need more GPU power (split screen). Takes effect at the next start.", default = false)
 '''
 
 # bsr-android-violet: the launcher in violet, applied last (also over bsr_launcher_custom/): the
@@ -908,8 +914,9 @@ def apply_hud(main_, java):
 
 
 def apply_pad2(java):
-    """bsr-android-pad2: a second physical gamepad is player 2 (two-player co-op). PadBridge writes it to
-    android-pad2.state (GOW3_PAD2_FILE, runtime_pad.c), and only while that pad is connected."""
+    """bsr-android-pad2: with the 2 Players switch on (dmc.ini bsr_two_pads=1, off by default) a second physical gamepad
+    is player 2 (two-player co-op). PadBridge writes it to android-pad2.state (GOW3_PAD2_FILE, runtime_pad.c), and only
+    while that pad is connected."""
     def bridge(t):
         if 'bsr-android-pad2' in t:
             return t
@@ -932,6 +939,8 @@ def apply_pad2(java):
                  '        // bsr-android-pad2: player 2 = the gamepad with the second-lowest controller number.\n'
                  '        pad2=new PadBridge(new File(BASE,"android-pad2.state"), prefs.padMapping());\n'
                  '        pad2.detach();\n'
+                 '        String twoPads=Gow3Settings.read(configIni(), "bsr_two_pads"); // the launcher\'s 2 Players switch\n'
+                 '        pad2On=twoPads!=null && twoPads.trim().equals("1");\n'
                  '        pad2Watch=new android.hardware.input.InputManager.InputDeviceListener() {\n'
                  '            @Override public void onInputDeviceAdded(int id) { refreshPads(); }\n'
                  '            @Override public void onInputDeviceRemoved(int id) { refreshPads(); }\n'
@@ -944,6 +953,7 @@ def apply_pad2(java):
                  '    // ---- bsr-android-pad2: two gamepads ----\n'
                  '    private PadBridge pad2;\n'
                  '    private int pad2Id=-1;\n'
+                 '    private boolean pad2On;\n'
                  '    private android.hardware.input.InputManager.InputDeviceListener pad2Watch;\n'
                  '    private static boolean isGamepad(android.view.InputDevice d) {\n'
                  '        if (d==null || d.isVirtual() || d.getControllerNumber()<=0) return false;\n'
@@ -962,10 +972,11 @@ def apply_pad2(java):
                  '            if (n<firstN) { second=first; secondN=firstN; first=id; firstN=n; }\n'
                  '            else if (n<secondN) { second=id; secondN=n; }\n'
                  '        }\n'
+                 '        if (!pad2On) second=-1; // 2 Players off: every gamepad is player 1\n'
                  '        if (second==pad2Id) return;\n'
                  '        pad2Id=second;\n'
                  '        if (second<0) { pad2.detach(); android.util.Log.i("BSR","player 2 gamepad gone"); }\n'
-                 '        else { pad2.detach(); pad2.attach(); android.util.Log.i("BSR","player 2 gamepad: "+android.view.InputDevice.getDevice(second).getName()); }\n'
+                 '        else { pad2.detach(); pad2.attach(); android.view.InputDevice d2=android.view.InputDevice.getDevice(second); android.util.Log.i("BSR","player 2 gamepad: "+(d2!=null ? d2.getName() : "?")); }\n'
                  '    }\n'
                  '    private boolean fromPad2(android.view.InputDevice d) { return d!=null && pad2Id>=0 && d.getId()==pad2Id; }\n'
                  '\n'
@@ -988,6 +999,19 @@ def apply_pad2(java):
         return t
     edit(java / 'game/GameActivity.java', activity)
 
+
+def apply_quina(java):
+    """bsr-android-quina: QuinaRecomp installs the recomp module a personal APK carries (assets/quina, put there by
+    bsr_android_apk.sh only with BSR_PERSONAL=1) into files/quina_b4s before the game starts."""
+    src = Path(__file__).resolve().parent / 'bsr_quina_recomp.java'
+    if not src.is_file():
+        sys.exit(f'STOP: missing {src}')
+    shutil.copyfile(src, java / 'game/QuinaRecomp.java')
+    edit(java / 'game/GameActivity.java', lambda t: t if 'QuinaRecomp' in t else once(t,
+         '            boolean installed=RuntimeInstaller.ensure(this, new File(FILES), message -> main.post(() -> status.setText(message)));\n',
+         '            boolean installed=RuntimeInstaller.ensure(this, new File(FILES), message -> main.post(() -> status.setText(message)));\n'
+         '            QuinaRecomp.ensure(this, new File(FILES), message -> main.post(() -> status.setText(message))); // bsr-android-quina\n',
+         'GameActivity personal recomp module'))
 
 def apply_pkg(main_, java, game):
     """bsr-android-port: Load Folder / Load PKG (the .pkg read straight from the files) and the status bar fix."""
@@ -1312,6 +1336,10 @@ def main():
          '                for (group in PatchGroup.entries) {\n',
          '                BsrShadowCard() // bsr-android-shadows3\n                BsrMotionBlurCard() // bsr-android-mblur\n                BsrWideCard() // bsr-android-widetoggle\n                BsrDlcCard() // bsr-android-dlccard\n                for (group in PatchGroup.entries) {\n',
          'ModsScreen DLC card'))
+    edit(java / 'feature/mods/ModsScreen.kt', lambda t: t if 'BsrPad2Card()' in t else once(t,
+         '                BsrDlcCard() // bsr-android-dlccard\n',
+         '                BsrPad2Card() // bsr-android-pad2\n                BsrDlcCard() // bsr-android-dlccard\n',
+         'ModsScreen 2 players card'))
 
     # bsr-android-wide: the screen's size for the game (BSR_SCREEN_W/H; not GOW3_SCREEN_W/H, which run-bionic.sh
     # already sets from the display mode: the runtime sizes its output from those, so the app must not set them): with BSR_WIDE=1 the runtime widens the
@@ -1358,7 +1386,8 @@ def main():
          'GameActivity wide display mode'))
 
     apply_hud(main_, java) # bsr-android-port: shared with the other ports (reo_launcher.py)
-    apply_pad2(java) # bsr-android-pad2: two gamepads (shared with reo_launcher.py)
+    apply_pad2(java) # bsr-android-pad2: two gamepads (the 2 Players switch on the Patch page)
+    apply_quina(java) # bsr-android-quina: a personal APK's own recomp module (BSR_PERSONAL=1)
 
     # Layout and settings back to gow3_android's (git HEAD), in the red theme (themed below).
     pattern = re.compile('|'.join(THEME_HEX), re.IGNORECASE)

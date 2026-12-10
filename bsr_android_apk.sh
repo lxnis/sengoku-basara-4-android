@@ -12,6 +12,8 @@
 #   bash bsr_android_apk.sh install    build and install over adb (next to the other ports)
 #   BSR_SKIP_RUNTIME=1 bash bsr_android_apk.sh   launcher only (runtime from the last build)
 #   BSR_VERSION=0.4.0 bash bsr_android_apk.sh  release build: Sengoku-Basara-4-v0.4.0.apk
+#   The debug build (no BSR_VERSION) carries your own recomp module (bsr_recomp/recomp.so or ../PS4/bsr_recomp/) if any: for your
+#   own phones only, never shared. A release build (BSR_VERSION) never does (BSR_PERSONAL=0: leave it out).
 # The APK contains no game code and no game artwork: its icon, wallpaper and profile picture are the
 # launcher's own (bsr_launcher_custom/, bsr_icons/).
 # Based on gow3_android by zFitness (https://github.com/zFitness/gow3_android).
@@ -30,6 +32,15 @@ assets=$here/bsr_assets apk_name=Sengoku-Basara-4-debug.apk
 # holds no artwork of the game (bsr_launcher_custom/ replaces every image either way).
 [[ -d $assets ]] || assets=$here/bsr_icons
 [[ -z ${BSR_VERSION:-} ]] || apk_name=Sengoku-Basara-4-v$BSR_VERSION.apk
+# bsr-android-quina: the debug build puts the recomp module made from your own eboot (bsr_recomp/recomp.so) into the
+# APK; the launcher installs it into files/quina_b4s (QuinaRecomp.java) and the game runs without FEX for its own
+# code. The module is made from the game's code: a release build (BSR_VERSION) never holds it.
+# Looked for at Project/bsr_recomp/recomp.so, then ../PS4/bsr_recomp/recomp.so; a file under 1 MB is no module.
+personal=0 recomp_so=
+for f in "$here/bsr_recomp/recomp.so" "$here/../PS4/bsr_recomp/recomp.so"; do
+    if [[ -f $f && $(stat -c %s "$f") -gt 1048576 ]]; then recomp_so=$(cd "$(dirname "$f")" && pwd)/recomp.so; break; fi
+done
+if [[ -z ${BSR_VERSION:-} && ${BSR_PERSONAL:-1} != 0 && -n $recomp_so ]]; then personal=1; fi
 repo=${BSR_REPO:-$here/dmc_android}
 deps=$here/dmc_deps
 for f in re4_android_patch.py tr_android_patch.py tde_android_patch.py sds_android_patch.py bsr_android_patch.py bsr_launcher.py dmc_android_apk.sh; do
@@ -53,6 +64,13 @@ fi
 
 echo "== 3. Launcher Sengoku Basara 4 Sumeragi"
 python3 "$here/bsr_launcher.py" "$repo" "$assets"
+quina=$repo/android-launcher-bsr/app/src/main/assets/quina # bsr-android-quina
+rm -rf "$quina"
+if [[ $personal == 1 ]]; then
+    mkdir -p "$quina"
+    cp -f "$recomp_so" "$quina/bsr_recomp.so"
+    echo "APK debug: modul recomp ikut dari $recomp_so ($(du -h "$quina/bsr_recomp.so" | cut -f1)), hanya untuk HP sendiri"
+fi
 
 echo "== 4. APK"
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} ANDROID_SDK_ROOT=${ANDROID_HOME:-$HOME/Android/Sdk}
@@ -66,6 +84,14 @@ cd "$repo/android-launcher-bsr"
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
 ./gradlew --no-daemon :app:assembleDebug
 apk=$(ls -t app/build/outputs/apk/debug/*.apk | head -1)
+# bsr-android-quina: only a personal build may hold the module; any other APK with it is refused.
+has_mod=$(python3 -c 'import sys,zipfile; print(int(any(n.startswith("assets/quina/") for n in zipfile.ZipFile(sys.argv[1]).namelist())))' "$apk")
+if [[ $personal != 1 && $has_mod == 1 ]]; then
+    rm -f "$apk"; echo "STOP: APK rilis berisi modul recomp; APK dihapus." >&2; exit 1
+fi
+if [[ $personal == 1 && $has_mod != 1 ]]; then
+    echo "STOP: modul recomp tidak masuk ke APK debug." >&2; exit 1
+fi
 cp -f "$apk" "$here/$apk_name"
 echo "Selesai: $here/$apk_name ($(du -h "$here/$apk_name" | cut -f1))"
 if [[ $install == 1 ]]; then
