@@ -9976,10 +9976,10 @@ index 0000000..2754d28
 +</Patch>
 diff --git a/patches/God_of_War_III_Remastered_CUSA02882.xml b/patches/God_of_War_III_Remastered_CUSA02882.xml
 new file mode 100644
-index 0000000..a78d126
+index 0000000..1dd154e
 --- /dev/null
 +++ b/patches/God_of_War_III_Remastered_CUSA02882.xml
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,136 @@
 +<?xml version='1.0' encoding='utf-8'?>
 +<Patch>
 +    <TitleID>
@@ -10031,6 +10031,34 @@ index 0000000..a78d126
 +            <Line Type="bytes" Address="0xb1f24e" Value="1c020000" Pattern="44 89 73 1c c7 83 00 77 86 00 00 00 70 42 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00" At="0x1e" />
 +        </PatchList>
 +    </Metadata>
++    <Metadata Title="Resident Evil Origins Collection" Name="Resolution Patch - 480p" Note="The 540p patch with 854x480 (reo-android-reso2): back buffer and screen size at 854x480, the whole frame (UI included) scaled to the screen. Experimental: light on the GPU, the picture is soft." Author="reo-android-reso" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="false">
++        <PatchList>
++            <Line Type="bytes" Address="0xb1e60f" Value="56030000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x1a" />
++            <Line Type="bytes" Address="0xb1e619" Value="e0010000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x24" />
++            <Line Type="bytes" Address="0xb1e62a" Value="56030000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x35" />
++            <Line Type="bytes" Address="0xb1e634" Value="e0010000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x3f" />
++            <Line Type="bytes" Address="0xb1e640" Value="56030000e0010000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x4b" />
++            <Line Type="bytes" Address="0xb1e64c" Value="56030000e0010000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x57" />
++            <Line Type="bytes" Address="0xb1f1d7" Value="56030000" Pattern="c7 43 40 00 00 00 00 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0xd" />
++            <Line Type="bytes" Address="0xb1f1e1" Value="e0010000" Pattern="c7 43 40 00 00 00 00 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0x17" />
++            <Line Type="bytes" Address="0xb1f244" Value="56030000" Pattern="44 89 73 1c c7 83 00 77 86 00 00 00 70 42 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00" At="0x14" />
++            <Line Type="bytes" Address="0xb1f24e" Value="e0010000" Pattern="44 89 73 1c c7 83 00 77 86 00 00 00 70 42 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00" At="0x1e" />
++        </PatchList>
++    </Metadata>
++    <Metadata Title="Resident Evil Origins Collection" Name="Resolution Patch - 360p" Note="The 540p patch with 640x360 (reo-android-reso2): back buffer and screen size at 640x360, the whole frame (UI included) scaled to the screen. Super Low Resolution: the lightest on the GPU, the picture is very soft." Author="reo-android-reso" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="false">
++        <PatchList>
++            <Line Type="bytes" Address="0xb1e60f" Value="80020000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x1a" />
++            <Line Type="bytes" Address="0xb1e619" Value="68010000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x24" />
++            <Line Type="bytes" Address="0xb1e62a" Value="80020000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x35" />
++            <Line Type="bytes" Address="0xb1e634" Value="68010000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x3f" />
++            <Line Type="bytes" Address="0xb1e640" Value="8002000068010000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x4b" />
++            <Line Type="bytes" Address="0xb1e64c" Value="8002000068010000" Pattern="c7 43 24 0b 00 00 00 8b 43 1c 66 a9 06 04 74 60 a8 04 74 16 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00 eb 3c f6 c4 04 74 16 c7 83 b0 00 00 00 40 06 00 00 c7 83 b4 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x57" />
++            <Line Type="bytes" Address="0xb1f1d7" Value="80020000" Pattern="c7 43 40 00 00 00 00 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0xd" />
++            <Line Type="bytes" Address="0xb1f1e1" Value="68010000" Pattern="c7 43 40 00 00 00 00 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0x17" />
++            <Line Type="bytes" Address="0xb1f244" Value="80020000" Pattern="44 89 73 1c c7 83 00 77 86 00 00 00 70 42 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00" At="0x14" />
++            <Line Type="bytes" Address="0xb1f24e" Value="68010000" Pattern="44 89 73 1c c7 83 00 77 86 00 00 00 70 42 c7 83 b0 00 00 00 80 07 00 00 c7 83 b4 00 00 00 38 04 00 00" At="0x1e" />
++        </PatchList>
++    </Metadata>
 +    <Metadata Title="Resident Evil Origins Collection" Name="RE0: Resolution Patch - 720p" Note="Sets the back-buffer size MT Framework picks at device setup (1920x1080, 1600x900 or 1280x720 by video mode) and the device's 1920x1080 screen size to 1280x720 (bh0hd.elf, Resident Evil 0). Experimental; the whole frame, UI included, renders at 1280x720 and is scaled to the screen." Author="reo-android-reso" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="false">
 +        <PatchList>
 +            <Line Type="bytes" Address="0xb22eb2" Value="00050000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x1d" />
@@ -10057,6 +10085,34 @@ index 0000000..a78d126
 +            <Line Type="bytes" Address="0xb24207" Value="1c020000" Pattern="c7 43 48 00 00 00 00 c7 83 c0 00 00 00 80 07 00 00 c7 83 c4 00 00 00 38 04 00 00" At="0x17" />
 +            <Line Type="bytes" Address="0xb2426a" Value="c0030000" Pattern="c7 83 90 79 06 01 00 00 70 42 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0x10" />
 +            <Line Type="bytes" Address="0xb24274" Value="1c020000" Pattern="c7 83 90 79 06 01 00 00 70 42 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0x1a" />
++        </PatchList>
++    </Metadata>
++    <Metadata Title="Resident Evil Origins Collection" Name="RE0: Resolution Patch - 480p" Note="The 540p patch with 854x480 (reo-android-reso2): back buffer and screen size at 854x480, the whole frame (UI included) scaled to the screen. Experimental: light on the GPU, the picture is soft." Author="reo-android-reso" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="false">
++        <PatchList>
++            <Line Type="bytes" Address="0xb22eb2" Value="56030000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x1d" />
++            <Line Type="bytes" Address="0xb22ebd" Value="e0010000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x28" />
++            <Line Type="bytes" Address="0xb22ecf" Value="56030000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x3a" />
++            <Line Type="bytes" Address="0xb22eda" Value="e0010000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x45" />
++            <Line Type="bytes" Address="0xb22ee6" Value="56030000e0010000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x51" />
++            <Line Type="bytes" Address="0xb22ef2" Value="56030000e0010000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x5d" />
++            <Line Type="bytes" Address="0xb241fd" Value="56030000" Pattern="c7 43 48 00 00 00 00 c7 83 c0 00 00 00 80 07 00 00 c7 83 c4 00 00 00 38 04 00 00" At="0xd" />
++            <Line Type="bytes" Address="0xb24207" Value="e0010000" Pattern="c7 43 48 00 00 00 00 c7 83 c0 00 00 00 80 07 00 00 c7 83 c4 00 00 00 38 04 00 00" At="0x17" />
++            <Line Type="bytes" Address="0xb2426a" Value="56030000" Pattern="c7 83 90 79 06 01 00 00 70 42 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0x10" />
++            <Line Type="bytes" Address="0xb24274" Value="e0010000" Pattern="c7 83 90 79 06 01 00 00 70 42 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0x1a" />
++        </PatchList>
++    </Metadata>
++    <Metadata Title="Resident Evil Origins Collection" Name="RE0: Resolution Patch - 360p" Note="The 540p patch with 640x360 (reo-android-reso2): back buffer and screen size at 640x360, the whole frame (UI included) scaled to the screen. Super Low Resolution: the lightest on the GPU, the picture is very soft." Author="reo-android-reso" PatchVer="1.0" AppVer="01.00" AppElf="eboot.bin" isEnabled="false">
++        <PatchList>
++            <Line Type="bytes" Address="0xb22eb2" Value="80020000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x1d" />
++            <Line Type="bytes" Address="0xb22ebd" Value="68010000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x28" />
++            <Line Type="bytes" Address="0xb22ecf" Value="80020000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x3a" />
++            <Line Type="bytes" Address="0xb22eda" Value="68010000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x45" />
++            <Line Type="bytes" Address="0xb22ee6" Value="8002000068010000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x51" />
++            <Line Type="bytes" Address="0xb22ef2" Value="8002000068010000" Pattern="41 c7 45 28 0b 00 00 00 41 8b 45 20 66 a9 06 04 74 65 a8 04 74 18 41 c7 85 b8 00 00 00 80 07 00 00 41 c7 85 bc 00 00 00 38 04 00 00 eb 3e f6 c4 04 74 18 41 c7 85 b8 00 00 00 40 06 00 00 41 c7 85 bc 00 00 00 84 03 00 00 eb 21 a8 02 74 0c 48 b8 00 05 00 00 d0 02 00 00 eb 0a 48 b8 80 07 00 00 38 04 00 00" At="0x5d" />
++            <Line Type="bytes" Address="0xb241fd" Value="80020000" Pattern="c7 43 48 00 00 00 00 c7 83 c0 00 00 00 80 07 00 00 c7 83 c4 00 00 00 38 04 00 00" At="0xd" />
++            <Line Type="bytes" Address="0xb24207" Value="68010000" Pattern="c7 43 48 00 00 00 00 c7 83 c0 00 00 00 80 07 00 00 c7 83 c4 00 00 00 38 04 00 00" At="0x17" />
++            <Line Type="bytes" Address="0xb2426a" Value="80020000" Pattern="c7 83 90 79 06 01 00 00 70 42 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0x10" />
++            <Line Type="bytes" Address="0xb24274" Value="68010000" Pattern="c7 83 90 79 06 01 00 00 70 42 c7 83 b8 00 00 00 80 07 00 00 c7 83 bc 00 00 00 38 04 00 00" At="0x1a" />
 +        </PatchList>
 +    </Metadata>
 +</Patch>
@@ -13606,10 +13662,10 @@ index 887f274..4275fa0 100644
      /* Direct-memory NIDs are exercised by test_runtime.c before names are loaded. */
 diff --git a/src/runtime_ngs2.c b/src/runtime_ngs2.c
 new file mode 100644
-index 0000000..aa3ffd2
+index 0000000..03b9ef2
 --- /dev/null
 +++ b/src/runtime_ngs2.c
-@@ -0,0 +1,954 @@
+@@ -0,0 +1,953 @@
 +/* dmc4-android-ngs2: libSceNgs2 as a small host mixer (sampler -> submixer -> mastering).
 + * SPDX-License-Identifier: GPL-2.0-or-later
 + * Generated by dmc4_android_patch.py; edit the script, not this file.
@@ -13866,14 +13922,13 @@ index 0000000..aa3ffd2
 +}
 +static ABI int32_t ngs2_parse_file(const char *path, uint64_t offset, WaveInfo *info) {
 +    if (!path || !info) return NGS2_ERR_WAVEFORM;
-+    char host[1024];
-+    if (runtime_file_translate(path, host, sizeof(host))) return NGS2_ERR_WAVEFORM;
-+    FILE *f = fopen(host, "rb");
-+    if (!f) { if (verbose()) printf("Ngs2: ParseWaveformFile %s: cannot open\n", path); return NGS2_ERR_WAVEFORM; }
++    /* bsr-android-pkgread3: through the guest file system (the .pkg reader too), only the header */
++    int64_t fd = runtime_file_open(path, 0, 0);
++    if (fd < 0) { if (verbose()) printf("Ngs2: ParseWaveformFile %s: cannot open\n", path); return NGS2_ERR_WAVEFORM; }
 +    uint8_t head[65536];
-+    size_t n = 0;
-+    if (fseek(f, (long)offset, SEEK_SET) == 0) n = fread(head, 1, sizeof(head), f);
-+    fclose(f);
++    int64_t got = runtime_file_pread((int)fd, head, sizeof(head), (int64_t)offset);
++    runtime_file_close((int)fd);
++    size_t n = got > 0 ? (size_t)got : 0;
 +    enter(); int32_t r = parse_riff(head, n, info); leave();
 +    if (verbose()) printf("Ngs2: ParseWaveformFile %s @%llu -> %s\n", path, (unsigned long long)offset, r ? "error" : "ok");
 +    return r;
@@ -19038,10 +19093,10 @@ index 38ea7e6..21d9bc4 100644
      -o "$out/bin/gow3-probe"
  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/android/build/kgsl_chip_id.c -pie \
 diff --git a/tools/android/device/run-bionic.sh b/tools/android/device/run-bionic.sh
-index 17bc475..a37bbcd 100755
+index 17bc475..312433b 100755
 --- a/tools/android/device/run-bionic.sh
 +++ b/tools/android/device/run-bionic.sh
-@@ -57,10 +57,200 @@ if [ -f "$launch_env" ]; then
+@@ -57,10 +57,229 @@ if [ -f "$launch_env" ]; then
      done
      echo "Derived patches: ${GOW3_PATCH_STATUS:-unknown}; ${GOW3_PATCHES:-none}; DMEM ${GOW3_DMEM_MB:-?}MiB, vblank ${GOW3_VBLANK_HZ:-?}Hz"
  fi
@@ -19232,6 +19287,35 @@ index 17bc475..a37bbcd 100755
 +    fi
 +    echo "Basara: record thread $GOW3_VK_RECORD_THREAD, draw pipe $GOW3_DRAW_PIPE, Ngs2 $GOW3_NGS2, toggles $(cat "$data_root/gow3.toggles")"
 +fi
++# ---- reo-android: Resident Evil Origins Collection (CUSA02882) ----
++# The desktop settings (reo_android_run.sh): Vulkan recording on the calling thread, no pipelined
++# draw stage, no GoW3 object motion, the Ngs2 mixer (Capcom's MT Framework, like DMC4 and Basara)
++# with the game's own volume matrices and Basara's balance, DmC's bisected GPU mask at first start.
++# REO_GAME comes from launch.env (1 = Resident Evil, 0 = Resident Evil 0; the launcher asks).
++# gow3data/reo.env (KEY=value lines) overrides them without a new APK.
++if [ "${GOW3_GAME_TITLE:-}" = CUSA02882 ]; then
++    REO_GAME=${REO_GAME:-$(derived REO_GAME)}
++    export REO_GAME=${REO_GAME:-1}
++    if [ -f "$data_root/reo.env" ]; then
++        set -a; . "$data_root/reo.env"; set +a
++        echo "Resident Evil Origins: reo.env: $(tr '\n' ' ' < "$data_root/reo.env")"
++    fi
++    export GOW3_VK_RECORD_THREAD=${GOW3_VK_RECORD_THREAD:-0} GOW3_DRAW_PIPE=${GOW3_DRAW_PIPE:-0}
++    export GOW3_OBJECT_MOTION=${GOW3_OBJECT_MOTION:-0} GOW3_NGS2=${GOW3_NGS2:-1}
++    export GOW3_NAN_GUARD=${GOW3_NAN_GUARD:-0}
++    export GOW3_NGS2_MATRIX_FIT=${GOW3_NGS2_MATRIX_FIT:-1}
++    export GOW3_ADDCONT_DIR=${GOW3_ADDCONT_DIR:-$(dirname "${GOW3_GAME_DIR:-/nonexistent}")/addcont} # reo-android-addcont
++    export DMC4_SFX_GAIN=${DMC4_SFX_GAIN:-1.6} DMC4_BGM_GAIN=${DMC4_BGM_GAIN:-1.0}
++    case "$(cat "$data_root/gow3.toggles" 2>/dev/null)" in
++        ''|576460749083246591) echo 576456354256920576 > "$data_root/gow3.toggles" ;;
++    esac
++    echo "Resident Evil Origins: game ${REO_GAME:-1}, record thread $GOW3_VK_RECORD_THREAD, draw pipe $GOW3_DRAW_PIPE, Ngs2 $GOW3_NGS2, toggles $(cat "$data_root/gow3.toggles")"
++    export BSR_ASYNC_HYBRID=${BSR_ASYNC_HYBRID:-1} # reo-android-perf: Basara's hybrid async pipelines
++    if [ -e /dev/mali0 ]; then # reo-android-mali
++        export GOW3_PASS_BARRIER=${GOW3_PASS_BARRIER:-1} GOW3_DRAW_PIPE=${GOW3_DRAW_PIPE_MALI:-1}
++        echo "Resident Evil Origins: Mali: barrier after every render pass ($GOW3_PASS_BARRIER), draw pipe $GOW3_DRAW_PIPE"
++    fi
++fi
  setting() { sed -n "s/^$1=//p" "$GOW3_CONFIG" 2>/dev/null | tail -n 1; }
  # app 的 pad 状态文件（PadBridge.java）与文字请求（角色名：它的触屏键盘）。
  export GOW3_ANDROID_INPUT=1
@@ -19242,7 +19326,7 @@ index 17bc475..a37bbcd 100755
  # 震动回程：游戏把缩放后的强度写此文件(atomic rename，见 runtime_pad.c pad_vibration)，
  # PadBridge 以 40ms 轮询并驱动 InputDevice 振动；缺失=无震动，不影响其余桥。
  export GOW3_PAD_RUMBLE_FILE="$base/android-pad.rumble"
-@@ -82,7 +272,7 @@ export GOW3_FULLSCREEN=1 GOW3_UPSCALER=$upscaler
+@@ -82,7 +301,7 @@ export GOW3_FULLSCREEN=1 GOW3_UPSCALER=$upscaler
  # SettingsDialog.SCENE_SIZES 同源；unknown/native → 游戏原生 1920x1080。
  render_res=1920x1080
  case $(setting render_resolution) in
@@ -19251,7 +19335,7 @@ index 17bc475..a37bbcd 100755
      900p) render_res=1600x900 ;; 1080p) render_res=1920x1080 ;; 1440p) render_res=2560x1440 ;;
      1800p) render_res=3200x1800 ;; 4K) render_res=3840x2160 ;;
  esac
-@@ -111,6 +301,113 @@ export GOW3_OUTPUT_RES=$screen GOW3_LIVE_RES=0
+@@ -111,6 +330,130 @@ export GOW3_OUTPUT_RES=$screen GOW3_LIVE_RES=0
  # scaled_session 标记 + camera 常量就绪前的场景尺寸回退（真实值见上方 render_res 映射）。
  # 桌面 live 路径在 Android 不可达（本脚本恒导出 GOW3_RENDER_RES）。
  export GOW3_RENDER_RES=$render_res
@@ -19317,6 +19401,23 @@ index 17bc475..a37bbcd 100755
 +    fi
 +    echo "Basara: render_resolution $(setting render_resolution), surface $GOW3_WINDOW_SIZE, fit ${DMC4_FIT_SIZE:-off}"
 +fi
++# reo-android: Resident Evil presents its own buffer; the texture budget follows the phone's RAM
++# (1024 MiB up to 10 GB, 2560 MiB above; reo.env wins). run-bionic.sh runs with set -u.
++if [ "${GOW3_GAME_TITLE:-}" = CUSA02882 ]; then
++    unset GOW3_RENDER_RES
++    reo_ram_kb=0
++    while read -r reo_key reo_value reo_unit; do
++        [ "$reo_key" = "MemTotal:" ] && reo_ram_kb=$reo_value && break
++    done < /proc/meminfo
++    if [ -z "${GOW3_GC_BUDGET_MB:-}" ]; then
++        if [ "${reo_ram_kb:-0}" -gt 10485760 ]; then GOW3_GC_BUDGET_MB=2560; else GOW3_GC_BUDGET_MB=1024; fi
++    fi
++    export GOW3_GC_BUDGET_MB
++    if [ "$render_res" != 1920x1080 ]; then # reo-android-reso
++        export DMC4_FIT_SIZE=${DMC4_FIT_SIZE:-$render_res} GOW3_DMC_SCREEN_SCISSOR=${GOW3_DMC_SCREEN_SCISSOR:-1}
++    fi
++    echo "Resident Evil Origins: $((reo_ram_kb / 1024)) MiB RAM, texture budget ${GOW3_GC_BUDGET_MB} MiB, surface $GOW3_WINDOW_SIZE"
++fi
 +# sds-android: Unity presents its own buffer; textures live in the phone's RAM (sds.env wins).
 +if [ "${GOW3_GAME_TITLE:-}" = CUSA08054 ]; then
 +    unset GOW3_RENDER_RES
@@ -19365,11 +19466,11 @@ index 17bc475..a37bbcd 100755
  # GPU 内存是手机的系统 RAM，和游戏的 DMEM 及 Android 共享；纹理收集器按预算工作，
  # 空闲的游戏内存拷贝延后回收。
  # DMEM 基线与 launch_env.py --base-dmem 7104 一致（launcher 同样用 7104）（release 补丁要求 7104MiB）；运行前派生出的
-@@ -120,6 +417,88 @@ export GOW3_GC_BUDGET_MB=${GOW3_GC_BUDGET_MB:-4096} GOW3_VRAM_IDLE_SECONDS=${GOW
+@@ -120,6 +463,88 @@ export GOW3_GC_BUDGET_MB=${GOW3_GC_BUDGET_MB:-4096} GOW3_VRAM_IDLE_SECONDS=${GOW
  # VSync（vsync=1）：app 每帧至少显示一个刷新周期、按序（app 里的 FIFO：libgow3gpu 在 HELLO 里
  # 声明，gow3_present_proto.h）；0：显示最新帧，一个刷新周期里完成的帧被跳过。
  if [ "$(setting vsync)" = 1 ]; then export GOW3_VSYNC=1; else export GOW3_VSYNC=0; fi
-+if [ "${GOW3_GAME_TITLE:-}" = CUSA01159 ] && [ -f "${GOW3_GAME_DIR%/}/.bsr-pkg" ]; then # bsr-android-pkgread
++if [ -f "${GOW3_GAME_DIR%/}/.bsr-pkg" ]; then # bsr-android-pkgread bsr-android-pkgread2
 +    bsr_pkg_dir=$(dirname "${GOW3_GAME_DIR%/}")
 +    export B4S_PKG_INDEX=${B4S_PKG_INDEX:-$bsr_pkg_dir/game.idx}
 +    export B4S_PKG_FDS=${B4S_PKG_FDS:-$(cat "$bsr_pkg_dir/sources" 2>/dev/null)}
@@ -19454,7 +19555,7 @@ index 17bc475..a37bbcd 100755
  
  # ---- 帧生成（change add-native-frame-generation）：gow3_lsfg 引擎（libbloodframe.so）----
  # gow3.ini 的 framegen_* 键在启动期种子到 gow3data/framegen.state（游戏内 250ms watcher
-@@ -180,6 +559,13 @@ if [ -n "$gpu_driver" ]; then
+@@ -180,6 +605,13 @@ if [ -n "$gpu_driver" ]; then
      esac
  fi
  [ -n "${GOW3_VULKAN_DRIVER:-}" ] || echo 'GPU driver: system (stock)'
@@ -19468,6 +19569,22 @@ index 17bc475..a37bbcd 100755
  
  # ---- 声音和画面 ----
  # mixer 把 s16 立体声 48 kHz 写进 app 播放的 FIFO（AudioBridge.java），只在 app 建了它时：
+@@ -219,10 +651,13 @@ if [ "${1:-game}" = game ]; then
+     # 目录或游戏版本后旧产物仍会被原样加载（app0 却指向另一个版本），所以比对摘要不符即拒绝启动，
+     # 而不是把 A 的映像配 B 的 app0 用。
+     if [ -n "${GOW3_EBOOT_SHA256:-}" ]; then
+-        actual=$(sha256sum "$game_dir/eboot.bin" 2>/dev/null | cut -d' ' -f1)
++        eboot_file=$game_dir/eboot.bin
++        # reo-android: the launcher prepared the chosen game's executable, not the collection's menu.
++        [ "${GOW3_GAME_TITLE:-}" = CUSA02882 ] && eboot_file=$game_dir/BH${REO_GAME:-1}HD/bh${REO_GAME:-1}hd.elf
++        actual=$(sha256sum "$eboot_file" 2>/dev/null | cut -d' ' -f1)
+         if [ "$actual" != "$GOW3_EBOOT_SHA256" ]; then
+             echo "The derived runtime is for a different game build ($GOW3_EBOOT_SHA256) but" >&2
+-            echo "  $game_dir/eboot.bin is $actual" >&2
++            echo "  $eboot_file is $actual" >&2
+             echo "Re-run launch_env.py for this game before starting." >&2
+             exit 2
+         fi
 diff --git a/tools/android/runtime/runtime-manifest.bionic.json b/tools/android/runtime/runtime-manifest.bionic.json
 index 4becc43..0b61af5 100644
 --- a/tools/android/runtime/runtime-manifest.bionic.json

@@ -110,7 +110,7 @@
  patches/God_of_War_III_Remastered_CUSA01022.xml                                              |   29 ++
  patches/God_of_War_III_Remastered_CUSA01159.xml                                              |  125 ++++++
  patches/God_of_War_III_Remastered_CUSA01708.xml                                              |   36 ++
- patches/God_of_War_III_Remastered_CUSA02882.xml                                              |   80 ++++
+ patches/God_of_War_III_Remastered_CUSA02882.xml                                              |  136 +++++++
  patches/God_of_War_III_Remastered_CUSA04437.xml                                              |   37 ++
  patches/God_of_War_III_Remastered_CUSA08054.xml                                              |   25 ++
  patches/God_of_War_III_Remastered_CUSA13801.xml                                              |   34 ++
@@ -129,7 +129,7 @@
  src/runtime_file.c                                                                           |  177 +++++++-
  src/runtime_kr.c                                                                             |  205 ++++++++++
  src/runtime_memory.c                                                                         |   57 ++-
- src/runtime_ngs2.c                                                                           |  954 +++++++++++++++++++++++++++++++++++++++++++
+ src/runtime_ngs2.c                                                                           |  953 +++++++++++++++++++++++++++++++++++++++++++
  src/runtime_pad.c                                                                            |   11 +
  src/runtime_pkgfs.c                                                                          | 2074 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  src/runtime_re4.c                                                                            |  151 +++++++
@@ -140,6 +140,6 @@
  src/runtime_tr.c                                                                             |  777 +++++++++++++++++++++++++++++++++++
  src/runtime_wa.c                                                                             |  497 +++++++++++++++++++++++
  tools/android/build_bionic.sh                                                                |    2 +-
- tools/android/device/run-bionic.sh                                                           |  388 +++++++++++++++++-
+ tools/android/device/run-bionic.sh                                                           |  441 +++++++++++++++++++-
  tools/android/runtime/runtime-manifest.bionic.json                                           |    4 +-
- 144 files changed, 15538 insertions(+), 350 deletions(-)
+ 144 files changed, 15644 insertions(+), 352 deletions(-)

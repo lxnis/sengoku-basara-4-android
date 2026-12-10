@@ -95,6 +95,9 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** bsr-android-port: Sengoku Basara's runtime widens the game (bsr_widescreen); the other ports leave it out. */
+private const val BSR_WIDESCREEN = true
+
 /**
  * Home 启动台（change redesign-android-launcher-home）：按「游戏区 → 配置区 →
  * 启动按钮 → 用户/存档区」四区构图，启动按钮以上在常见竖屏手机首屏内完整可见。
@@ -243,7 +246,7 @@ internal fun HomeScreen(
                         Box(Modifier.weight(1f)) {
                             FpsLimitRow(iniValues) { saveUpdates(mapOf("fps_limit" to it)) }
                         }
-                        Box(Modifier.weight(1f)) {
+                        if (BSR_WIDESCREEN) Box(Modifier.weight(1f)) { // bsr-android-port
                             WidescreenBox(iniValues["bsr_widescreen"] == "1") { on ->
                                 saveUpdates(mapOf("bsr_widescreen" to if (on) "1" else "0"))
                             }
@@ -318,7 +321,7 @@ internal fun HomeScreen(
                     Box(Modifier.weight(1f)) {
                         FpsLimitRow(iniValues) { saveUpdates(mapOf("fps_limit" to it)) }
                     }
-                    Box(Modifier.weight(1f)) {
+                    if (BSR_WIDESCREEN) Box(Modifier.weight(1f)) { // bsr-android-port
                         WidescreenBox(iniValues["bsr_widescreen"] == "1") { on ->
                             saveUpdates(mapOf("bsr_widescreen" to if (on) "1" else "0"))
                         }

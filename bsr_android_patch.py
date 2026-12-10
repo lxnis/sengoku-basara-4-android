@@ -2512,6 +2512,192 @@ def pkgread_main():
         write(path, replace_once(text, PKGREAD_RUN_OLD, PKGREAD_RUN_NEW, 'run-bionic.sh .pkg reader'), crlf)
         print('tools/android/device/run-bionic.sh: patched (Basara: B4S_PKG_INDEX/B4S_PKG_FDS for a .pkg game)')
 
+# bsr-android-pkgread3: Ngs2's ParseWaveformFile read the 64 KiB header of a sound bank through a host path, so with
+# the game read from the .pkg every bank it looked at was first copied out whole (bgm_system.sspr: 277 MB, tester log
+# of 2026-12-10, Snapdragon 8 Elite). It reads through the guest file system now (runtime_file_open/pread: the .pkg
+# reader or the game folder), only the bytes it needs.
+NGS2PKG_OLD = ('    char host[1024];\n'
+               '    if (runtime_file_translate(path, host, sizeof(host))) return NGS2_ERR_WAVEFORM;\n'
+               '    FILE *f = fopen(host, "rb");\n'
+               '    if (!f) { if (verbose()) printf("Ngs2: ParseWaveformFile %s: cannot open\\n", path); return NGS2_ERR_WAVEFORM; }\n'
+               '    uint8_t head[65536];\n'
+               '    size_t n = 0;\n'
+               '    if (fseek(f, (long)offset, SEEK_SET) == 0) n = fread(head, 1, sizeof(head), f);\n'
+               '    fclose(f);\n')
+NGS2PKG_NEW = ('    /* bsr-android-pkgread3: through the guest file system (the .pkg reader too), only the header */\n'
+               '    int64_t fd = runtime_file_open(path, 0, 0);\n'
+               '    if (fd < 0) { if (verbose()) printf("Ngs2: ParseWaveformFile %s: cannot open\\n", path); return NGS2_ERR_WAVEFORM; }\n'
+               '    uint8_t head[65536];\n'
+               '    int64_t got = runtime_file_pread((int)fd, head, sizeof(head), (int64_t)offset);\n'
+               '    runtime_file_close((int)fd);\n'
+               '    size_t n = got > 0 ? (size_t)got : 0;\n')
+
+# bsr-android-pad2: a second gamepad for two players (Sengoku Basara 4's co-op). The launcher (PadBridge2, bsr_launcher.py
+# apply_pad2) writes the second physical gamepad to android-pad2.state in the pad file's tokens, and removes the file when
+# that pad goes. While the file is there the runtime reports user 2 as logged in (sceUserServiceGetLoginUserIdList and a
+# LOGIN event) and scePadOpen(user 2) gets pad handle 2, read from that file only (no keyboard, no touch controls).
+PAD2_DEFS_OLD = '/* GOW3_PAD_RECORD=<file>: F9 starts and stops recording the pad state (gamepad or keyboard) with\n'
+PAD2_DEFS_NEW = ('/* bsr-android-pad2: player 2 from GOW3_PAD2_FILE (same tokens as GOW3_PAD_FILE). The file exists while the\n'
+    ' * launcher has a second gamepad; user 2 is logged in only then (runtime_services.c). */\n'
+    '#define PAD2_HANDLE 2\n'
+    '#define PAD2_USER 2\n'
+    'static struct { uint32_t buttons; int stick[4]; int trigger[2]; int present; } p2={0,{-1,-1,-1,-1},{-1,-1},0};\n'
+    'static int p2_opened;\n'
+    'static void read_inject2(void) {\n'
+    '    static const char *path; static int checked; static uint64_t last_check; static struct timespec mtime;\n'
+    '    if (!checked) { path=getenv("GOW3_PAD2_FILE"); checked=1; }\n'
+    '    if (!path || !*path) return;\n'
+    '    uint64_t now=now_us();\n'
+    '    if (now-last_check<20000) return;\n'
+    '    last_check=now;\n'
+    '    struct stat st;\n'
+    '    if (stat(path,&st)!=0) {\n'
+    '        if (p2.present) puts("Runtime: player 2 gamepad gone");\n'
+    '        p2.present=0; p2.buttons=0; mtime=(struct timespec){0,0};\n'
+    '        for (int i=0;i<4;++i) p2.stick[i]=-1;\n'
+    '        for (int i=0;i<2;++i) p2.trigger[i]=-1;\n'
+    '        return;\n'
+    '    }\n'
+    '    if (!p2.present) puts("Runtime: player 2 gamepad connected");\n'
+    '    p2.present=1;\n'
+    '    if (st.st_mtim.tv_sec==mtime.tv_sec && st.st_mtim.tv_nsec==mtime.tv_nsec) return;\n'
+    '    mtime=st.st_mtim;\n'
+    '    FILE *f=fopen(path,"r");\n'
+    '    if (!f) return;\n'
+    '    static const char *sticks[]={"lx=","ly=","rx=","ry="};\n'
+    '    static const char *triggers[]={"l2=","r2="};\n'
+    '    p2.buttons=0;\n'
+    '    for (int i=0;i<4;++i) p2.stick[i]=-1;\n'
+    '    for (int i=0;i<2;++i) p2.trigger[i]=-1;\n'
+    '    char token[64];\n'
+    '    while (fscanf(f,"%63s",token)==1) {\n'
+    '        if (!strcmp(token,"touchpad_left") || !strcmp(token,"touchpad_right")) p2.buttons|=BTN_TOUCHPAD;\n'
+    '        for (size_t i=0;i<sizeof(ps_names)/sizeof(*ps_names);++i) if (!strcmp(token,ps_names[i].name)) p2.buttons|=ps_names[i].ps;\n'
+    '        for (int i=0;i<4;++i) if (!strncmp(token,sticks[i],3)) { int v=atoi(token+3); p2.stick[i]=v<0 ? 0 : v>255 ? 255 : v; }\n'
+    '        for (int i=0;i<2;++i) if (!strncmp(token,triggers[i],3)) { int v=atoi(token+3); p2.trigger[i]=v<0 ? 0 : v>255 ? 255 : v; }\n'
+    '    }\n'
+    '    fclose(f);\n'
+    '}\n'
+    '/* For runtime_services.c: is user 2 logged in (a second gamepad there)? */\n'
+    'int runtime_pad2_present(void) {\n'
+    '    pthread_mutex_lock(&lock);\n'
+    '    read_inject2();\n'
+    '    const int present=p2.present;\n'
+    '    pthread_mutex_unlock(&lock);\n'
+    '    return present;\n'
+    '}\n'
+    'static void sample2(PadData *d) {\n'
+    '    read_inject2();\n'
+    '    memset(d,0,sizeof(*d));\n'
+    '    d->left_x=d->left_y=d->right_x=d->right_y=128;\n'
+    '    d->orientation[3]=1.0f;\n'
+    '    d->connected=(uint8_t)p2.present; d->connected_count=1;\n'
+    '    d->timestamp=now_us();\n'
+    '    if (!p2.present || gow3gpu_overlay_captures_input()) return;\n'
+    '    d->buttons=p2.buttons;\n'
+    '    if ((d->buttons & BTN_TOUCHPAD)) touch_click(d,1);\n'
+    '    if (p2.trigger[0]>0) d->l2=(uint8_t)p2.trigger[0];\n'
+    '    if (p2.trigger[1]>0) d->r2=(uint8_t)p2.trigger[1];\n'
+    '    if (d->buttons & BTN_L2) d->l2=255;\n'
+    '    if (d->buttons & BTN_R2) d->r2=255;\n'
+    '    if (d->l2>30) d->buttons|=BTN_L2;\n'
+    '    if (d->r2>30) d->buttons|=BTN_R2;\n'
+    '    uint8_t *axes[4]={&d->left_x,&d->left_y,&d->right_x,&d->right_y};\n'
+    '    for (int i=0;i<4;++i) if (p2.stick[i]>=0) *axes[i]=(uint8_t)p2.stick[i];\n'
+    '}\n'
+    'static int bad_handle(int32_t handle) { return handle==PAD2_HANDLE ? !p2_opened : (handle!=PAD_HANDLE || !opened); }\n'
+    '\n') + PAD2_DEFS_OLD
+PAD2_PAIRS = [
+    # scePadOpen / scePadGetHandle for user 2
+    ('    if (user!=1) return ERR_INVALID_ARG;\n',
+     '    if (user==PAD2_USER) { /* bsr-android-pad2 */\n'
+     '        if ((type!=0 && type!=2) || index) return ERR_INVALID_ARG;\n'
+     '        pthread_mutex_lock(&lock);\n'
+     '        int already2=p2_opened; p2_opened=1;\n'
+     '        pthread_mutex_unlock(&lock);\n'
+     '        if (already2) return ERR_ALREADY_OPENED;\n'
+     '        puts("Runtime: pad opened for user 2 (second gamepad)");\n'
+     '        return PAD2_HANDLE;\n'
+     '    }\n'
+     '    if (user!=1) return ERR_INVALID_ARG;\n'),
+    ('    if (user!=1 || (type!=0 && type!=2) || index) return (int32_t)0x80920008; /* DEVICE_NO_HANDLE */\n',
+     '    if (user==PAD2_USER && (type==0 || type==2) && !index) return p2_opened ? PAD2_HANDLE : (int32_t)0x80920008; /* bsr-android-pad2 */\n'
+     '    if (user!=1 || (type!=0 && type!=2) || index) return (int32_t)0x80920008; /* DEVICE_NO_HANDLE */\n'),
+    # scePadClose
+    ('    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;\n    opened=0; return 0;\n',
+     '    if (bad_handle(handle)) return ERR_INVALID_HANDLE;\n'
+     '    if (handle==PAD2_HANDLE) { p2_opened=0; return 0; } /* bsr-android-pad2 */\n'
+     '    opened=0; return 0;\n'),
+    # scePadReadState
+    ('    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;\n    if (!data) return ERR_INVALID_ARG;\n    pthread_mutex_lock(&lock);\n    sample(data); ++reads;\n',
+     '    if (bad_handle(handle)) return ERR_INVALID_HANDLE;\n    if (!data) return ERR_INVALID_ARG;\n    pthread_mutex_lock(&lock);\n'
+     '    if (handle==PAD2_HANDLE) sample2(data); else sample(data); /* bsr-android-pad2 */\n    ++reads;\n'),
+    # scePadRead
+    ('    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;\n    if (!data || count<1 || count>64) return ERR_INVALID_ARG;\n',
+     '    if (bad_handle(handle)) return ERR_INVALID_HANDLE;\n    if (!data || count<1 || count>64) return ERR_INVALID_ARG;\n'),
+    # scePadGetControllerInformation
+    ('    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;\n    if (!info) return ERR_INVALID_ARG;\n',
+     '    if (bad_handle(handle)) return ERR_INVALID_HANDLE;\n    if (!info) return ERR_INVALID_ARG;\n'),
+    ('    info->connected_count=connected_count ? connected_count : 1;\n    pthread_mutex_unlock(&lock);\n',
+     '    info->connected_count=connected_count ? connected_count : 1;\n'
+     '    if (handle==PAD2_HANDLE) { read_inject2(); info->connected=(uint8_t)p2.present; info->connected_count=1; } /* bsr-android-pad2 */\n'
+     '    pthread_mutex_unlock(&lock);\n'),
+    # scePadSetVibration: player 2 has none
+    ('    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;\n    if (!param) return ERR_INVALID_ARG;\n',
+     '    if (bad_handle(handle)) return ERR_INVALID_HANDLE;\n    if (!param) return ERR_INVALID_ARG;\n'
+     '    if (handle==PAD2_HANDLE) return 0; /* bsr-android-pad2: no rumble for player 2 */\n'),
+    ('static ABI int32_t pad_ok_handle(int32_t handle) { return handle==PAD_HANDLE && opened ? 0 : ERR_INVALID_HANDLE; }\n',
+     'static ABI int32_t pad_ok_handle(int32_t handle) { return bad_handle(handle) ? ERR_INVALID_HANDLE : 0; } /* bsr-android-pad2 */\n'),
+    ('    if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;\n    (void)rgb; return 0;\n',
+     '    if (bad_handle(handle)) return ERR_INVALID_HANDLE;\n    (void)rgb; return 0;\n'),
+]
+# runtime_services.c: user 2 is logged in while the second gamepad is there.
+PAD2_USER_PAIRS = [
+    ('static int login_event_pending=1;\n',
+     'static int login_event_pending=1;\n'
+     'int runtime_pad2_present(void); /* bsr-android-pad2: runtime_pad.c */\n'
+     'static int user2_reported; /* bsr-android-pad2: user 2 logged in as the game last heard it */\n'),
+    ('    ids[0]=USER_ID; ids[1]=ids[2]=ids[3]=-1; return 0;\n',
+     '    ids[0]=USER_ID; ids[1]=runtime_pad2_present() ? 2 : -1; ids[2]=ids[3]=-1; return 0; /* bsr-android-pad2 */\n'),
+    ('    if (id!=USER_ID || !name) return USER_INVALID_ARGUMENT;\n    const char *value=getenv("GOW3_USER_NAME") ? getenv("GOW3_USER_NAME") : "Hunter";\n',
+     '    if ((id!=USER_ID && id!=2) || !name) return USER_INVALID_ARGUMENT;\n'
+     '    const char *value=getenv("GOW3_USER_NAME") ? getenv("GOW3_USER_NAME") : "Hunter";\n'
+     '    if (id==2) value="Player 2"; /* bsr-android-pad2 */\n'),
+    ('    if (!pending) return USER_NO_EVENT;\n    event[0]=0; event[1]=USER_ID; /* LOGIN */\n',
+     '    if (!pending) { /* bsr-android-pad2: user 2 logs in and out with the second gamepad */\n'
+     '        const int now2=runtime_pad2_present();\n'
+     '        if (now2==user2_reported) return USER_NO_EVENT;\n'
+     '        user2_reported=now2;\n'
+     '        printf("Runtime: user 2 %s\\n", now2 ? "logged in" : "logged out");\n'
+     '        event[0]=now2 ? 0 : 1; event[1]=2; /* LOGIN / LOGOUT */\n'
+     '        return 0;\n'
+     '    }\n'
+     '    event[0]=0; event[1]=USER_ID; /* LOGIN */\n'),
+]
+PAD2_RUN_OLD = 'export GOW3_PAD_RUMBLE_FILE="$base/android-pad.rumble"\n'
+PAD2_RUN_NEW = PAD2_RUN_OLD + 'export GOW3_PAD2_FILE="$base/android-pad2.state" # bsr-android-pad2: the second gamepad (launcher)\n'
+
+
+def pad2_main():
+    for rel, pairs, what in (('src/runtime_pad.c', [(PAD2_DEFS_OLD, PAD2_DEFS_NEW)] + PAD2_PAIRS, 'player 2 pad'),
+                             ('src/runtime_services.c', PAD2_USER_PAIRS, 'user 2 login')):
+        path = ROOT / rel
+        text, crlf = read(path)
+        if 'bsr-android-pad2' in text:
+            print(f'{rel} ({what}): already patched')
+            continue
+        for old, new in pairs:
+            text = replace_once(text, old, new, f'{rel} {what}')
+        write(path, text, crlf)
+        print(f'{rel}: patched ({what})')
+    path = ROOT / 'tools/android/device/run-bionic.sh'
+    text, crlf = read(path)
+    if 'bsr-android-pad2' in text:
+        print('tools/android/device/run-bionic.sh (second gamepad): already patched')
+    else:
+        write(path, replace_once(text, PAD2_RUN_OLD, PAD2_RUN_NEW, 'run-bionic.sh second gamepad'), crlf)
+        print('tools/android/device/run-bionic.sh: patched (GOW3_PAD2_FILE)')
+
 # bsr-android-passcause: BSR_PASS_CAUSE=1 counts why render passes start (Mali/PanVK: 500-950
 # passes a frame for ~1400 draws; each one loads and stores the targets on a tiler): target
 # changes, and passes reopened on the same target after an EndRendering from elsewhere, with the
@@ -4574,6 +4760,22 @@ def main():
         write(path, replace_once(text, MOVIESIZE2_OLD, MOVIESIZE2_NEW, 'run-bionic.sh movie size below 540p'), crlf)
         print('tools/android/device/run-bionic.sh: patched (Basara: intro movie 1920x1080 at 480p/360p)')
     pkgread_main() # bsr-android-pkgread
+    ngs2 = ROOT / 'src' / 'runtime_ngs2.c'
+    text, crlf = read(ngs2)
+    if 'bsr-android-pkgread3' in text:
+        print('src/runtime_ngs2.c (sound banks through the guest file system): already patched')
+    else:
+        write(ngs2, replace_once(text, NGS2PKG_OLD, NGS2PKG_NEW, 'runtime_ngs2.c ParseWaveformFile'), crlf)
+        print('src/runtime_ngs2.c: patched (ParseWaveformFile reads the header through the .pkg reader, no copy)')
+    pad2_main() # bsr-android-pad2
+    # bsr-android-pkgread2: any port's .pkg game (the marker is enough), not only Sengoku Basara's: Resident Evil
+    # Origins uses the same Load PKG (reo_launcher.py, apply_pkg).
+    text, crlf = read(path)
+    old2 = 'if [ "${GOW3_GAME_TITLE:-}" = CUSA01159 ] && [ -f "${GOW3_GAME_DIR%/}/.bsr-pkg" ]; then # bsr-android-pkgread\n'
+    if old2 in text:
+        write(path, replace_once(text, old2, 'if [ -f "${GOW3_GAME_DIR%/}/.bsr-pkg" ]; then # bsr-android-pkgread bsr-android-pkgread2\n',
+                                 'run-bionic.sh .pkg reader for every port'), crlf)
+        print('tools/android/device/run-bionic.sh: .pkg games of every port (bsr-android-pkgread2)')
     text, crlf = read(path)
     if 'bsr-android-syncshaders' in text:
         print('tools/android/device/run-bionic.sh (shaders before draws): already patched')

@@ -782,6 +782,469 @@ def strings(zh):
     return fn
 
 
+# bsr-android-port: what differs between the ports that share apply_pkg / apply_ui (reo_launcher.py uses them too).
+def bsr_ui3_mods(t):
+    """Sengoku Basara's Patch page: Widescreen is on Home; resolution (Home) and frame rate (Settings) are chosen there."""
+    if 'bsr-android-ui3' in t:
+        return t
+    t = once(t, '                BsrWideCard() // bsr-android-widetoggle\n',
+             '                // bsr-android-ui3: Widescreen is on Home.\n', 'Patches widescreen card')
+    return once(t, '                for (group in PatchGroup.entries) {\n',
+                '                // bsr-android-ui3: resolution (Home) and frame rate (Settings, PERFORMANCE) are chosen there.\n'
+                '                for (group in PatchGroup.entries.filter { it != PatchGroup.RESOLUTION && it != PatchGroup.FRAME_RATE }) {\n',
+                'Patches groups')
+
+
+BSR_CREDITS = [
+    'gow3_android by zFitness, the base of this launcher and runtime (GPL-2.0-or-later): https://github.com/zFitness/gow3_android',
+    'B4S-Android by PotatoRecomp / DeZer04 (GPL-2.0-or-later): the .pkg reader, cheats, widescreen layer, shadow size and pacing',
+    'krixsan (Basara-4-Sumeragi-Native-PC) and Q8Despair: cheat hooks (GPL-2.0-or-later)',
+    'Razz (basara4-native-pc), Felipe Prado (SpartanPort) and the bloodborne_pc line (GPL-2.0-or-later)',
+    'shadPS4 (GPL-2.0-or-later) and FEX-Emu (MIT)',
+    'Bebas Neue font by Dharma Type (SIL Open Font License)',
+]
+BSR_GAME = {
+    'tag': 'Sengoku Basara launcher',
+    'name': 'Sengoku Basara 4 Sumeragi',
+    'region': 'Japan',
+    'title_id': 'CUSA01159',
+    'app_ver': '01.02',             # the version the port is made for
+    'update_required': True,        # the base game (01.00) alone is refused until the 01.02 update is in
+    'small': ['eboot.bin', 'sce_module', 'sce_sys'],  # read by path: copied out of the .pkg
+    'dlc': True,
+    'widescreen': True,
+    'profile': 'ic_profile_bsr',
+    'mods': bsr_ui3_mods,
+    'credits': BSR_CREDITS,
+}
+
+
+def pkg_import_for(game, text):
+    """bsr_pkg_import.kt for one game (title, version, files copied out of the .pkg)."""
+    small = 'listOf(' + ', '.join('"%s"' % s for s in game['small']) + ')'
+    pairs = [('const val TITLE_ID = "CUSA01159"', 'const val TITLE_ID = "%s"' % game['title_id']),
+             ('const val APP_VER = "01.02"', 'const val APP_VER = "%s"' % game['app_ver']),
+             ('private val SMALL = listOf("eboot.bin", "sce_module", "sce_sys")', 'private val SMALL = ' + small),
+             ('Sengoku Basara 4 Sumeragi (Japan, $TITLE_ID) is needed.', '%s (%s, $TITLE_ID) is needed.' % (game['name'], game['region'])),
+             ('"Sengoku Basara 4 Sumeragi needs update v$APP_VER', '"%s needs update v$APP_VER' % game['name'])]
+    for old, new in pairs:
+        if text.count(old) != 1:
+            sys.exit(f'STOP: bsr_pkg_import.kt: {old!r} found {text.count(old)}x')
+        text = text.replace(old, new)
+    if not game['update_required']: # nothing to ask for: the base game is the version the port is made for
+        text = text.replace('missingUpdate = info.appVersion != APP_VER', 'missingUpdate = false // bsr-android-port: no update needed')
+        text = text.replace('    fun requireUpdateIfMissing() {\n        main.post { if (updateMissing()) requireUpdate() }\n',
+                            '    fun requireUpdateIfMissing() {\n        return // bsr-android-port: no update needed\n')
+    return text
+
+
+def about_card_for(game):
+    """The About box with the game's name and credits."""
+    text = BSR_ABOUT_CARD.replace('"Sengoku Basara 4 Sumeragi for Android"', '"%s for Android"' % game['name'])
+    start = text.index('        for (line in listOf(\n')
+    end = text.index('        )) Text("• " + line', start)
+    lines = ''.join('            "%s",\n' % c.replace('"', '\\"') for c in game['credits'])
+    return text[:start] + '        for (line in listOf(\n' + lines + text[end:]
+
+
+def apply_hud(main_, java):
+    """bsr-android-port: the stats panel (bsr_hud3.java) and the frame-time ring it reads."""
+    # bsr-android-hud3: the performance overlay as a stats panel (bsr_hud3.java next to this script) with a
+    # graph of the last frames' times. libgow3present.so notes when each frame arrives (a ring of 256) and
+    # Gow3Present.nativeFrameTimes hands their intervals to the panel.
+    hud3 = Path(__file__).resolve().parent / 'bsr_hud3.java'
+    if not hud3.is_file():
+        sys.exit(f'STOP: missing {hud3}')
+    shutil.copyfile(hud3, java / 'game/PerfHudOverlay.java')
+    edit(java / 'game/Gow3Present.java', lambda t: t if 'nativeFrameTimes' in t else
+         t[:t.rindex('}')] + '    /** bsr-android-hud3: the last frame intervals in ms, oldest first; returns how many. */\n'
+         '    static native int nativeFrameTimes(float[] out);\n}\n')
+    def present_ring(t):
+        if 'bsr-android-hud3' in t:
+            return t
+        t = once(t, '#include <sys/un.h>\n', '#include <sys/un.h>\n#include <time.h>\n', 'gow3present.c time.h')
+        t = once(t, 'static void present_frame(const gow3_present_msg* m, int acquire_fd) {\n',
+                 '/* bsr-android-hud3: when each frame arrived (CLOCK_MONOTONIC ns), for the stats panel\'s graph. */\n'
+                 '#define HUD_RING 256\n'
+                 'static atomic_ullong hud_ns[HUD_RING];\n'
+                 'static atomic_uint hud_next;\n'
+                 'static void hud_note_frame(void) {\n'
+                 '    struct timespec ts;\n'
+                 '    clock_gettime(CLOCK_MONOTONIC, &ts);\n'
+                 '    unsigned i = atomic_fetch_add(&hud_next, 1u);\n'
+                 '    atomic_store(&hud_ns[i % HUD_RING], (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec);\n'
+                 '}\n\n'
+                 'static void present_frame(const gow3_present_msg* m, int acquire_fd) {\n',
+                 'gow3present.c frame ring')
+        t = once(t, '    atomic_fetch_add(&S.frames, 1);\n',
+                 '    atomic_fetch_add(&S.frames, 1);\n    hud_note_frame(); /* bsr-android-hud3 */\n',
+                 'gow3present.c note frame')
+        t = once(t, 'JNIEXPORT void JNICALL Java_com_gow3_android_game_Gow3Present_nativeShutdown(',
+                 '/* bsr-android-hud3: the intervals between the last frames, in ms, oldest first. */\n'
+                 'JNIEXPORT jint JNICALL Java_com_gow3_android_game_Gow3Present_nativeFrameTimes(JNIEnv* env, jclass cls,\n'
+                 '                                                                            jfloatArray out) {\n'
+                 '    (void)cls;\n'
+                 '    if (!out) return 0;\n'
+                 '    jsize cap = (*env)->GetArrayLength(env, out);\n'
+                 '    unsigned next = atomic_load(&hud_next);\n'
+                 '    unsigned have = next < HUD_RING ? next : HUD_RING;\n'
+                 '    if (have < 2 || cap <= 0) return 0;\n'
+                 '    unsigned n = have - 1;\n'
+                 '    if (n > (unsigned)cap) n = (unsigned)cap;\n'
+                 '    float ms[HUD_RING];\n'
+                 '    for (unsigned k = 0; k < n; ++k) {\n'
+                 '        unsigned newer = next - n + k;\n'
+                 '        unsigned long long a = atomic_load(&hud_ns[(newer - 1u) % HUD_RING]);\n'
+                 '        unsigned long long b = atomic_load(&hud_ns[newer % HUD_RING]);\n'
+                 '        ms[k] = b > a ? (float)((double)(b - a) / 1e6) : 0.0f;\n'
+                 '    }\n'
+                 '    (*env)->SetFloatArrayRegion(env, out, 0, (jsize)n, ms);\n'
+                 '    return (jint)n;\n'
+                 '}\n\n'
+                 'JNIEXPORT void JNICALL Java_com_gow3_android_game_Gow3Present_nativeShutdown(',
+                 'gow3present.c frame times')
+        return t
+    edit(main_ / 'cpp/gow3present/gow3present.c', present_ring)
+
+
+def apply_pad2(java):
+    """bsr-android-pad2: a second physical gamepad is player 2 (two-player co-op). PadBridge writes it to
+    android-pad2.state (GOW3_PAD2_FILE, runtime_pad.c), and only while that pad is connected."""
+    def bridge(t):
+        if 'bsr-android-pad2' in t:
+            return t
+        t = once(t, '    private void write() {\n',
+                 '    /* bsr-android-pad2: the player 2 bridge writes nothing (and has no file) while there is no second pad. */\n'
+                 '    private boolean detached;\n'
+                 '    void detach() { detached=true; keys.clear(); axisKeys=new LinkedHashSet<>(); lx=ly=rx=ry=128; l2=r2=hatX=hatY=0; state.delete(); }\n'
+                 '    void attach() { if (!detached) return; detached=false; write(); }\n'
+                 '    private void write() {\n'
+                 '        if (detached) return; // bsr-android-pad2\n',
+                 'PadBridge detach')
+        return t
+    edit(java / 'game/PadBridge.java', bridge)
+
+    def activity(t):
+        if 'bsr-android-pad2' in t:
+            return t
+        t = once(t, '        pad.startRumble(this,new File(BASE,"android-pad.rumble"));\n',
+                 '        pad.startRumble(this,new File(BASE,"android-pad.rumble"));\n'
+                 '        // bsr-android-pad2: player 2 = the gamepad with the second-lowest controller number.\n'
+                 '        pad2=new PadBridge(new File(BASE,"android-pad2.state"), prefs.padMapping());\n'
+                 '        pad2.detach();\n'
+                 '        pad2Watch=new android.hardware.input.InputManager.InputDeviceListener() {\n'
+                 '            @Override public void onInputDeviceAdded(int id) { refreshPads(); }\n'
+                 '            @Override public void onInputDeviceRemoved(int id) { refreshPads(); }\n'
+                 '            @Override public void onInputDeviceChanged(int id) { refreshPads(); }\n'
+                 '        };\n'
+                 '        getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(pad2Watch,null);\n'
+                 '        refreshPads();\n',
+                 'GameActivity player 2 bridge')
+        t = once(t, '    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {\n',
+                 '    // ---- bsr-android-pad2: two gamepads ----\n'
+                 '    private PadBridge pad2;\n'
+                 '    private int pad2Id=-1;\n'
+                 '    private android.hardware.input.InputManager.InputDeviceListener pad2Watch;\n'
+                 '    private static boolean isGamepad(android.view.InputDevice d) {\n'
+                 '        if (d==null || d.isVirtual() || d.getControllerNumber()<=0) return false;\n'
+                 '        int s=d.getSources();\n'
+                 '        return (s & android.view.InputDevice.SOURCE_GAMEPAD)==android.view.InputDevice.SOURCE_GAMEPAD\n'
+                 '            || (s & android.view.InputDevice.SOURCE_JOYSTICK)==android.view.InputDevice.SOURCE_JOYSTICK;\n'
+                 '    }\n'
+                 '    /** Player 1 keeps the pad with the lowest controller number (and the touch controls); the next one is player 2. */\n'
+                 '    private void refreshPads() {\n'
+                 '        if (pad2==null) return;\n'
+                 '        int first=-1, firstN=Integer.MAX_VALUE, second=-1, secondN=Integer.MAX_VALUE;\n'
+                 '        for (int id:android.view.InputDevice.getDeviceIds()) {\n'
+                 '            android.view.InputDevice d=android.view.InputDevice.getDevice(id);\n'
+                 '            if (!isGamepad(d)) continue;\n'
+                 '            int n=d.getControllerNumber();\n'
+                 '            if (n<firstN) { second=first; secondN=firstN; first=id; firstN=n; }\n'
+                 '            else if (n<secondN) { second=id; secondN=n; }\n'
+                 '        }\n'
+                 '        if (second==pad2Id) return;\n'
+                 '        pad2Id=second;\n'
+                 '        if (second<0) { pad2.detach(); android.util.Log.i("BSR","player 2 gamepad gone"); }\n'
+                 '        else { pad2.detach(); pad2.attach(); android.util.Log.i("BSR","player 2 gamepad: "+android.view.InputDevice.getDevice(second).getName()); }\n'
+                 '    }\n'
+                 '    private boolean fromPad2(android.view.InputDevice d) { return d!=null && pad2Id>=0 && d.getId()==pad2Id; }\n'
+                 '\n'
+                 '    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {\n'
+                 '        if (fromPad2(e.getDevice()) && !drawer.isOpen()) return pad2.motion(e) || super.dispatchGenericMotionEvent(e); // bsr-android-pad2\n',
+                 'GameActivity player 2 motion')
+        t = once(t, '        if (pad.key(e)) return true;\n',
+                 '        if (fromPad2(e.getDevice())) { if (pad2.key(e)) return true; return super.dispatchKeyEvent(e); } // bsr-android-pad2\n'
+                 '        if (pad.key(e)) return true;\n',
+                 'GameActivity player 2 keys')
+        t = once(t, '        if (pad!=null) { pad.reset(); pad.stopRumble(); }\n',
+                 '        if (pad!=null) { pad.reset(); pad.stopRumble(); }\n'
+                 '        if (pad2!=null && pad2Id>=0) pad2.reset(); // bsr-android-pad2\n',
+                 'GameActivity player 2 pause')
+        t = once(t, '        destroyed=true; pad.reset();',
+                 '        if (pad2Watch!=null) getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(pad2Watch);\n'
+                 '        if (pad2!=null) pad2.detach(); // bsr-android-pad2\n'
+                 '        destroyed=true; pad.reset();',
+                 'GameActivity player 2 destroy')
+        return t
+    edit(java / 'game/GameActivity.java', activity)
+
+
+def apply_pkg(main_, java, game):
+    """bsr-android-port: Load Folder / Load PKG (the .pkg read straight from the files) and the status bar fix."""
+    here = Path(__file__).resolve().parent
+    # bsr-android-pkg: "Load Folder" or "Load PKG" on the first-run page. B4S-Android's package reader and
+    # extractor (io.github.dezer04.b4s.pkg, PotatoRecomp/DeZer04, GPL-2.0-or-later) are copied unchanged from
+    # B4S-Android/ next to this script; PkgImport_bsr.kt (from bsr_pkg_import.kt) picks the .pkg, checks it
+    # (fPKG of CUSA01159 only), writes B4S's index and a small game folder, and the game is then read straight
+    # from the .pkg files (bsr-android-pkgread: B4S's pkgfs.c in the runtime, bsr_android_patch.py).
+    b4s_pkg = here / 'B4S-Android/app/src/main/java/io/github/dezer04/b4s/pkg'
+    pkg_dst = main_ / 'java/io/github/dezer04/b4s/pkg'
+    pkg_dst.mkdir(parents=True, exist_ok=True)
+    for name in ('OverlayFs', 'PkgCrypto', 'PkgEntryNames', 'PkgException', 'PkgExtractor', 'PkgFileSystem', 'PkgFs',
+                 'PkgHeader', 'PkgIndex', 'PkgInfo', 'PkgInstaller', 'PkgNode', 'PkgProgress', 'PkgReader', 'Sfo', 'Xts'):
+        if not (b4s_pkg / f'{name}.java').is_file():
+            sys.exit(f'STOP: missing {b4s_pkg / name}.java (B4S-Android)')
+        shutil.copyfile(b4s_pkg / f'{name}.java', pkg_dst / f'{name}.java')
+    if not (here / 'bsr_pkg_import.kt').is_file():
+        sys.exit(f'STOP: missing {here / "bsr_pkg_import.kt"}')
+    (java / 'data/session/PkgImport_bsr.kt').write_text(pkg_import_for(game, (here / 'bsr_pkg_import.kt').read_text(encoding='utf-8')),
+                                                        encoding='utf-8')
+    def first_run_pkg(t):
+        if 'bsr-android-pkg' in t:
+            return t
+        t = once(t, '    onChooseUpdate: () -> Unit,\n    onConfirm: () -> Unit,\n) {\n',
+                 '    onChooseUpdate: () -> Unit,\n    onConfirm: () -> Unit,\n'
+                 '    onChoosePkgGame: () -> Unit = {}, // bsr-android-pkg\n    onChoosePkgUpdate: () -> Unit = {},\n) {\n',
+                 'FirstRunScreen parameters')
+        t = once(t, '    val prefs = remember(context) { GamePrefs(context) }\n',
+                 '    val prefs = remember(context) { GamePrefs(context) }\n'
+                 '    var pkgMode by remember { mutableStateOf(prefs.raw.getString("bsr_source_mode", "folder") == "pkg") } // bsr-android-pkg\n',
+                 'FirstRunScreen pkg mode')
+        t = once(t, '            EntryCard(\n                title = stringResource(R.string.first_run_game_folder),\n',
+                 '            SourceSwitch(pkgMode) { pkg -> // bsr-android-pkg: Load Folder / Load PKG\n'
+                 '                pkgMode = pkg\n'
+                 '                prefs.raw.edit().putString("bsr_source_mode", if (pkg) "pkg" else "folder").apply()\n'
+                 '            }\n'
+                 '            EntryCard(\n                title = if (pkgMode) "Game PKG" else stringResource(R.string.first_run_game_folder),\n',
+                 'FirstRunScreen game card title')
+        t = once(t, '                desc = null,\n                identity = identity,\n                onClick = onChooseGame,\n',
+                 '                desc = if (pkgMode) "The game\'s .pkg (fake-signed, ' + game['title_id'] + '), played straight from the file: nothing is unpacked." else null,\n'
+                 '                identity = identity,\n                onClick = if (pkgMode) onChoosePkgGame else onChooseGame,\n',
+                 'FirstRunScreen game card')
+        t = once(t, '                title = stringResource(R.string.first_run_update_folder),\n',
+                 '                title = if (pkgMode) "Update PKG" else stringResource(R.string.first_run_update_folder),\n',
+                 'FirstRunScreen update card title')
+        t = once(t, '                desc = stringResource(R.string.first_run_update_desc),\n                identity = null,\n                onClick = onChooseUpdate,\n',
+                 '                desc = if (pkgMode) "Optional: the update\'s .pkg' + (' (' + game['app_ver'] + ')' if game['update_required'] else '') + ', read together with the game\'s .pkg." else stringResource(R.string.first_run_update_desc),\n'
+                 '                identity = null,\n                onClick = if (pkgMode) onChoosePkgUpdate else onChooseUpdate,\n',
+                 'FirstRunScreen update card')
+        return t.rstrip('\n') + '\n' + FIRST_RUN_SWITCH
+    edit(java / 'feature/firstrun/FirstRunScreen.kt', first_run_pkg)
+    def main_activity_pkg(t):
+        if 'PkgImport' in t:
+            return t
+        t = once(t, 'import com.gow3.android.data.session.GameFolderManager\n',
+                 'import com.gow3.android.data.session.GameFolderManager\nimport com.gow3.android.data.session.PkgImport\n',
+                 'MainActivity import')
+        t = once(t, '    private lateinit var logManager: LogManager\n',
+                 '    private lateinit var logManager: LogManager\n    private lateinit var pkgImport: PkgImport // bsr-android-pkg\n',
+                 'MainActivity field')
+        t = once(t, '        logManager = LogManager(this)\n',
+                 '        logManager = LogManager(this)\n        pkgImport = PkgImport(this)\n'
+                 '        pkgImport.requireUpdateIfMissing() // bsr-android-pkgupdate: a base .pkg without its update blocks the launcher\n', 'MainActivity init')
+        t = once(t, '                        onChooseUpdate = { gameFolderManager.chooseUpdateFolder() },\n                        onConfirm = { showFirstRun = false },\n',
+                 '                        onChooseUpdate = { gameFolderManager.chooseUpdateFolder() },\n                        onConfirm = { showFirstRun = false },\n'
+                 '                        onChoosePkgGame = { pkgImport.chooseGamePkg() },\n'
+                 '                        onChoosePkgUpdate = { pkgImport.chooseUpdatePkg() },\n',
+                 'MainActivity first-run pkg callbacks')
+        t = once(t, '        gameFolderManager.onPermissionResult(requestCode, grantResults)\n',
+                 '        if (pkgImport.onPermissionResult(requestCode, grantResults)) return\n'
+                 '        gameFolderManager.onPermissionResult(requestCode, grantResults)\n', 'MainActivity permissions')
+        return once(t, '        gameFolderManager.onFolderResult(requestCode, resultCode, data)\n',
+                    '        if (pkgImport.onActivityResult(requestCode, resultCode, data)) return\n'
+                    '        gameFolderManager.onFolderResult(requestCode, resultCode, data)\n', 'MainActivity results')
+    edit(java / 'MainActivity.kt', main_activity_pkg)
+
+    # bsr-android-statusbar: the strip behind the status bar stayed black above the violet gradient
+    # (Pixel 7 Pro); the status bar and the window background get the gradient's top colour.
+    def main_activity_statusbar(t):
+        if 'bsr-android-statusbar' in t:
+            return t
+        m = re.search(r'^( *)window\.statusBarColor = (.+)\n', t, re.M)
+        if not m:
+            print('bsr-android-statusbar: window.statusBarColor not found in MainActivity.kt; status bar left as it was')
+            return t
+        # A fixed colour: LauncherColors can still hold the theme's start values (black) in onCreate,
+        # before setContent; 0xFF321167 is the gradient's colour right under the status bar.
+        ind = m.group(1)
+        return (t[:m.start()]
+                + f'{ind}window.statusBarColor = 0xFF321167.toInt() // bsr-android-statusbar: the gradient\'s top\n'
+                + f'{ind}window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF321167.toInt()))\n'
+                # The launcher runs with the status bar hidden; with targetSdk 28 the strip of the
+                # camera cutout then stays black (letterboxed). Short edges: the window covers it.
+                + f'{ind}if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {{\n'
+                + f'{ind}    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES\n'
+                + f'{ind}}}\n'
+                + t[m.end():])
+    edit(java / 'MainActivity.kt', main_activity_statusbar)
+
+
+def apply_ui(dst, main_, java, game):
+    """bsr-android-port: the redesigned launcher (Home, Settings, About, violet), applied last."""
+    # bsr-android-ui2: the launcher as redesigned on the canvas (Home from bsr_home_ui2.kt, over
+    # bsr_launcher_custom's), Bebas Neue (SIL OFL 1.1) for Home's labels and the tab names,
+    # Settings without the GRAPHICS tab (its settings show under GENERAL) and without Lossless.dll
+    # (on Home now).
+    here2 = Path(__file__).resolve().parent
+    for name in ('bsr_home_ui2.kt', 'bsr_bebas_neue.ttf'):
+        if not (here2 / name).is_file():
+            sys.exit(f'STOP: missing {here2 / name}')
+    home = (here2 / 'bsr_home_ui2.kt').read_text(encoding='utf-8').replace('R.drawable.ic_profile_bsr', 'R.drawable.' + game['profile'])
+    if not game['widescreen']: # bsr-android-port: the Widescreen switch only where the runtime widens the game
+        home = home.replace('private const val BSR_WIDESCREEN = true', 'private const val BSR_WIDESCREEN = false')
+    (java / 'feature/home/HomeScreen.kt').write_text(home, encoding='utf-8')
+    (main_ / 'res/font').mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(here2 / 'bsr_bebas_neue.ttf', main_ / 'res/font/bebas_neue.ttf')
+    def ui2_components(t):
+        if 'LocalSectionLabelStyle' in t:
+            return t
+        return once(t, 'internal fun SectionLabel(label: String) {\n    Text(label, color = LauncherColors.gold, fontFamily = FontFamily.Serif, fontSize = 11.sp,\n',
+                    '/** bsr-android-ui2: a screen can give its section labels another style (Home: Bebas Neue). */\n'
+                    'internal val LocalSectionLabelStyle = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.text.TextStyle?> { null }\n\n'
+                    '@Composable\n'
+                    'internal fun SectionLabel(label: String) {\n'
+                    '    LocalSectionLabelStyle.current?.let { Text(label, style = it); return }\n'
+                    '    Text(label, color = LauncherColors.gold, fontFamily = FontFamily.Serif, fontSize = 11.sp,\n',
+                    'SectionLabel').replace('@Composable\n/** bsr-android-ui2', '/** bsr-android-ui2')
+    edit(java / 'ui/components/LauncherComponents.kt', ui2_components)
+    def ui2_nav(t):
+        if 'NavBebas' in t:
+            return t
+        label = ('Text(label, color = if (selected) LauncherColors.textPrimary else LauncherColors.textMuted, fontSize = 9.sp, '
+                 'fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, letterSpacing = 0.3.sp, maxLines = 1)')
+        if t.count(label) < 1:
+            sys.exit('STOP: tab label (LauncherScreen.kt) not found')
+        t = t.replace(label, 'Text(label.uppercase(), color = if (selected) LauncherColors.textPrimary else LauncherColors.textMuted, '
+                             'fontFamily = NavBebas, fontSize = 15.sp, letterSpacing = 0.6.sp, maxLines = 1)')
+        t = once(t, '            .weight(1f)\n            .height(48.dp)\n            .clip(RoundedCornerShape(26.dp))\n',
+                 '            .weight(1f)\n            .height(56.dp)\n            .clip(RoundedCornerShape(28.dp))\n', 'tab height')
+        return t.rstrip('\n') + '\n\n/** bsr-android-ui2: tab names in Bebas Neue. */\n' \
+            'private val NavBebas = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.bebas_neue))\n'
+    edit(java / 'ui/LauncherScreen.kt', ui2_nav)
+    # bsr-android-ui7: the phone layout's Scaffold keeps only the navigation bar's inset: the status bar is hidden,
+    # and Home leaves room for the camera cutout itself (bsr_home_ui2.kt), so the screens sit higher.
+    def ui7_insets(t):
+        if 'bsr-android-ui7' in t:
+            return t
+        t = once(t, '            Scaffold(\n                containerColor = Color.Transparent,\n',
+                 '            Scaffold(\n                containerColor = Color.Transparent,\n'
+                 '                contentWindowInsets = androidx.compose.foundation.layout.WindowInsets.navigationBars, // bsr-android-ui7\n',
+                 'LauncherScreen Scaffold insets')
+        i = t.index('\nimport ') + 1
+        return t[:i] + 'import androidx.compose.foundation.layout.navigationBars // bsr-android-ui7\n' + t[i:]
+    edit(java / 'ui/LauncherScreen.kt', ui7_insets)
+    def ui2_settings(t):
+        if 'bsr-android-ui4' in t:
+            return t
+        t = once(t, '        LaunchParams.categories().forEach { category ->\n',
+                 '        LaunchParams.categories().filter { it != LaunchCategory.AUDIO && it != LaunchCategory.GRAPHICS }.forEach { category -> // bsr-android-ui4: no AUDIO, no GRAPHICS tab (DRIVER keeps its own tab)\n',
+                 'Settings tabs')
+        # Resolution and FPS limit are chosen on Home only; GRAPHICS' other settings come under GENERAL.
+        t = once(t, '        val entries = settingsEntries(selected, LaunchParams.forCatalog(catalog))\n',
+                 '        // bsr-android-ui4: resolution and FPS limit are on Home; AUDIO has nothing. bsr-android-ui5:\n'
+                 '        // GRAPHICS\' settings (anisotropy, sharpening, picture fit) are left out; their defaults stay.\n'
+                 '        val shownCategory = if (selected == LaunchCategory.AUDIO || selected == LaunchCategory.GRAPHICS) LaunchCategory.GENERAL else selected\n'
+                 '        val shownParams = LaunchParams.forCatalog(catalog).filter { it.key != "render_resolution" && it.key != "fps_limit" }\n'
+                 '        val entries = settingsEntries(shownCategory, shownParams)\n',
+                 'Settings entries')
+        # bsr-android-pkgread: GENERAL shows the LOAD PKG box under the folders box (the GPU driver has its DRIVER tab).
+        t = once(t, '        Text(stringResource(R.string.launch_parameters_footer)',
+                 '        if (shownCategory == LaunchCategory.GENERAL) BsrPkgBox() // bsr-android-pkgread: Game / Update / DLC from .pkg files\n'
+                 '        Text(stringResource(R.string.launch_parameters_footer)',
+                 'Settings pkg box')
+        box = BSR_PKG_BOX if game['dlc'] else BSR_PKG_BOX.replace(
+            '            BsrPkgButton("DLC PKG", Modifier.weight(1f)) { pkg.chooseDlcPkg() }\n', '').replace(
+            'The game and its update are read from the files, nothing is unpacked. " +\n                "DLC packages are unpacked next to the game (they are small).',
+            'The game and its update are read from the files, nothing is unpacked.')
+        t = t.rstrip('\n') + '\n' + box
+        # bsr-android-ui5: no Language row (the launcher follows the system language).
+        t = once(t, '                            if (entry.slotId == "language") {\n',
+                 '                            if (false && entry.slotId == "language") { // bsr-android-ui5: no Language row\n',
+                 'Settings language row')
+        t = once(t, '                if (selected == LaunchCategory.GENERAL) {\n                    LosslessImportRow(\n',
+                 '                if (false) { // bsr-android-ui4: Lossless.dll is on Home\n                    LosslessImportRow(\n',
+                 'Settings Lossless row')
+        return once(t, 'private fun LosslessImportRow(', 'internal fun LosslessImportRow(', 'LosslessImportRow visibility')
+    edit(java / 'feature/settings/SettingsScreen.kt', ui2_settings)
+    # bsr-android-about: About without the GitHub card (it pointed at the DmC port's repository): an About box
+    # with the app's version and the credits (the GPL attribution stays), and "Special Thanks to PotatoRecomp"
+    # at the bottom. The launcher's own name for its maker is Quina.
+    def about(t):
+        if 'bsr-android-about' in t:
+            return t
+        t = once(t, '        Text(stringResource(R.string.about_version_fmt, BuildConfig.VERSION_NAME), color = LauncherColors.gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)\n',
+                 '', 'About version line')
+        t = once(t, '        Text(stringResource(R.string.about_description), color = LauncherColors.textMuted, fontSize = 13.sp, lineHeight = 19.sp)\n',
+                 '', 'About description line')
+        t = once(t, '        GitHubCard()\n', '        BsrAboutCard() // bsr-android-about: version and credits instead of GitHub\n'
+                 '        BsrDonateCard() // bsr-android-donate: Saweria, PayPal, USDT on Solana\n', 'About GitHub card')
+        i = t.index('        // 第三方许可入口暂隐藏')
+        t = t[:i] + ('        Text("Special Thanks to PotatoRecomp", color = LauncherColors.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold,\n'
+                     '            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),\n'
+                     '            textAlign = androidx.compose.ui.text.style.TextAlign.Center) // bsr-android-about\n') + t[i:]
+        if 'import androidx.compose.foundation.clickable\n' not in t:
+            t = once(t, 'import androidx.compose.foundation.border\n',
+                     'import androidx.compose.foundation.border\nimport androidx.compose.foundation.clickable\n', 'About import clickable')
+        if 'import androidx.compose.foundation.layout.fillMaxWidth\n' not in t:
+            t = once(t, 'import androidx.compose.foundation.layout.padding\n',
+                     'import androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.layout.fillMaxWidth\n', 'About import')
+        return t.rstrip('\n') + '\n' + about_card_for(game)
+    edit(java / 'feature/about/AboutScreen.kt', about)
+    # bsr-android-about: "lxnis" in what the launcher shows becomes "Quina" (the app id stays com.lxnis.basara4:
+    # changing it would install a second app beside this one, without its saves and settings).
+    if (java / 'data/model/ProjectRepo.kt').is_file():
+        edit(java / 'data/model/ProjectRepo.kt', lambda t: t.replace('const val OWNER = "lxnis"', 'const val OWNER = "quina"'))
+    # bsr-android-ui4: 1080p (the game's own size, "native") as the last resolution profile.
+    edit(java / 'data/model/MobilePresets.kt', lambda t: t if 'bsr-android-ui4' in t else once(t,
+         '        MobilePreset("720p", R.string.mobile_preset_balanced),\n',
+         '        MobilePreset("720p", R.string.mobile_preset_balanced),\n'
+         '        MobilePreset("native", R.string.param_option_native), // bsr-android-ui4: 1080p, no resolution patch\n'
+         '        MobilePreset("1440p", R.string.param_option_1440p), // bsr-android-reso1440: 2K, for fast GPUs\n',
+         'MobilePresets 1080p'))
+    edit(java / 'feature/mods/ModsScreen.kt', game['mods']) # bsr-android-ui3: the Patch page, per game
+
+    # bsr-android-violet: violet over every colour, own files included.
+    tinted = 0
+    for path in [p for p in main_.rglob('*') if p.is_file() and p.suffix in ('.xml', '.kt', '.java')]:
+        text = path.read_text(encoding='utf-8')
+        new = violet(text)
+        if new != text:
+            path.write_text(new, encoding='utf-8')
+            tinted += 1
+    print(f"{game['tag']}: violet in {tinted} files")
+
+    # bsr-android-ui3: violet into dark purple. Background from violet at the top to dark purple,
+    # darker purple cards, primary buttons as a violet gradient.
+    def ui3_colors(t):
+        if 'bsr-android-ui3' in t:
+            return t
+        t = once(t, '    val backgroundTop = Color(0xFF140B26)\n', '    val backgroundTop = Color(0xFF3A1478) // bsr-android-ui3\n', 'backgroundTop')
+        t = once(t, '    val backgroundBottom = Color(0xFF08050F)\n', '    val backgroundBottom = Color(0xFF0C0518)\n', 'backgroundBottom')
+        t = once(t, '    val surface = Color(0xFF1a1033)\n', '    val surface = Color(0xFF1E0F3D)\n', 'surface')
+        t = once(t, '    val navSurface = Color(0xFF221545)\n', '    val navSurface = Color(0xFF2A1656)\n', 'navSurface')
+        return once(t, '            .background(if (primary) LauncherColors.crimson else LauncherColors.navSurface)\n',
+                    '            .background(if (primary) androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF9B4DFF), Color(0xFF5B21B6)))\n'
+                    '                else androidx.compose.ui.graphics.SolidColor(LauncherColors.navSurface))\n', 'ActionButton')
+    edit(java / 'ui/components/LauncherComponents.kt', ui3_colors)
+    def ui3_background(t):
+        if 'bsr-android-ui3' in t:
+            return t
+        return once(t, '.background(Brush.radialGradient(listOf(LauncherColors.backgroundTop.copy(alpha = 0.55f), LauncherColors.backgroundBottom.copy(alpha = 0.85f)), radius = 950f)),',
+                    '.background(Brush.verticalGradient(listOf(LauncherColors.backgroundTop.copy(alpha = 0.82f), LauncherColors.backgroundBottom.copy(alpha = 0.95f)))), // bsr-android-ui3',
+                    'launcher background')
+    edit(java / 'ui/LauncherScreen.kt', ui3_background)
+
+
 def main():
     repo, assets = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     src, dst = repo / 'android-launcher', repo / 'android-launcher-bsr'
@@ -894,62 +1357,8 @@ def main():
          '    private int displayModeIni() {\n',
          'GameActivity wide display mode'))
 
-    # bsr-android-hud3: the performance overlay as a stats panel (bsr_hud3.java next to this script) with a
-    # graph of the last frames' times. libgow3present.so notes when each frame arrives (a ring of 256) and
-    # Gow3Present.nativeFrameTimes hands their intervals to the panel.
-    hud3 = Path(__file__).resolve().parent / 'bsr_hud3.java'
-    if not hud3.is_file():
-        sys.exit(f'STOP: missing {hud3}')
-    shutil.copyfile(hud3, java / 'game/PerfHudOverlay.java')
-    edit(java / 'game/Gow3Present.java', lambda t: t if 'nativeFrameTimes' in t else
-         t[:t.rindex('}')] + '    /** bsr-android-hud3: the last frame intervals in ms, oldest first; returns how many. */\n'
-         '    static native int nativeFrameTimes(float[] out);\n}\n')
-    def present_ring(t):
-        if 'bsr-android-hud3' in t:
-            return t
-        t = once(t, '#include <sys/un.h>\n', '#include <sys/un.h>\n#include <time.h>\n', 'gow3present.c time.h')
-        t = once(t, 'static void present_frame(const gow3_present_msg* m, int acquire_fd) {\n',
-                 '/* bsr-android-hud3: when each frame arrived (CLOCK_MONOTONIC ns), for the stats panel\'s graph. */\n'
-                 '#define HUD_RING 256\n'
-                 'static atomic_ullong hud_ns[HUD_RING];\n'
-                 'static atomic_uint hud_next;\n'
-                 'static void hud_note_frame(void) {\n'
-                 '    struct timespec ts;\n'
-                 '    clock_gettime(CLOCK_MONOTONIC, &ts);\n'
-                 '    unsigned i = atomic_fetch_add(&hud_next, 1u);\n'
-                 '    atomic_store(&hud_ns[i % HUD_RING], (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec);\n'
-                 '}\n\n'
-                 'static void present_frame(const gow3_present_msg* m, int acquire_fd) {\n',
-                 'gow3present.c frame ring')
-        t = once(t, '    atomic_fetch_add(&S.frames, 1);\n',
-                 '    atomic_fetch_add(&S.frames, 1);\n    hud_note_frame(); /* bsr-android-hud3 */\n',
-                 'gow3present.c note frame')
-        t = once(t, 'JNIEXPORT void JNICALL Java_com_gow3_android_game_Gow3Present_nativeShutdown(',
-                 '/* bsr-android-hud3: the intervals between the last frames, in ms, oldest first. */\n'
-                 'JNIEXPORT jint JNICALL Java_com_gow3_android_game_Gow3Present_nativeFrameTimes(JNIEnv* env, jclass cls,\n'
-                 '                                                                            jfloatArray out) {\n'
-                 '    (void)cls;\n'
-                 '    if (!out) return 0;\n'
-                 '    jsize cap = (*env)->GetArrayLength(env, out);\n'
-                 '    unsigned next = atomic_load(&hud_next);\n'
-                 '    unsigned have = next < HUD_RING ? next : HUD_RING;\n'
-                 '    if (have < 2 || cap <= 0) return 0;\n'
-                 '    unsigned n = have - 1;\n'
-                 '    if (n > (unsigned)cap) n = (unsigned)cap;\n'
-                 '    float ms[HUD_RING];\n'
-                 '    for (unsigned k = 0; k < n; ++k) {\n'
-                 '        unsigned newer = next - n + k;\n'
-                 '        unsigned long long a = atomic_load(&hud_ns[(newer - 1u) % HUD_RING]);\n'
-                 '        unsigned long long b = atomic_load(&hud_ns[newer % HUD_RING]);\n'
-                 '        ms[k] = b > a ? (float)((double)(b - a) / 1e6) : 0.0f;\n'
-                 '    }\n'
-                 '    (*env)->SetFloatArrayRegion(env, out, 0, (jsize)n, ms);\n'
-                 '    return (jint)n;\n'
-                 '}\n\n'
-                 'JNIEXPORT void JNICALL Java_com_gow3_android_game_Gow3Present_nativeShutdown(',
-                 'gow3present.c frame times')
-        return t
-    edit(main_ / 'cpp/gow3present/gow3present.c', present_ring)
+    apply_hud(main_, java) # bsr-android-port: shared with the other ports (reo_launcher.py)
+    apply_pad2(java) # bsr-android-pad2: two gamepads (shared with reo_launcher.py)
 
     # Layout and settings back to gow3_android's (git HEAD), in the red theme (themed below).
     pattern = re.compile('|'.join(THEME_HEX), re.IGNORECASE)
@@ -1042,100 +1451,7 @@ def main():
     edit(main_ / 'res/values/strings.xml', lambda t: t if 'bsr_drawer_tab_cheat' in t else once(t,
          '</resources>', cheat_strings + '</resources>', 'strings.xml cheats'))
 
-    # bsr-android-pkg: "Load Folder" or "Load PKG" on the first-run page. B4S-Android's package reader and
-    # extractor (io.github.dezer04.b4s.pkg, PotatoRecomp/DeZer04, GPL-2.0-or-later) are copied unchanged from
-    # B4S-Android/ next to this script; PkgImport_bsr.kt (from bsr_pkg_import.kt) picks the .pkg, checks it
-    # (fPKG of CUSA01159 only), writes B4S's index and a small game folder, and the game is then read straight
-    # from the .pkg files (bsr-android-pkgread: B4S's pkgfs.c in the runtime, bsr_android_patch.py).
-    b4s_pkg = here / 'B4S-Android/app/src/main/java/io/github/dezer04/b4s/pkg'
-    pkg_dst = main_ / 'java/io/github/dezer04/b4s/pkg'
-    pkg_dst.mkdir(parents=True, exist_ok=True)
-    for name in ('OverlayFs', 'PkgCrypto', 'PkgEntryNames', 'PkgException', 'PkgExtractor', 'PkgFileSystem', 'PkgFs',
-                 'PkgHeader', 'PkgIndex', 'PkgInfo', 'PkgInstaller', 'PkgNode', 'PkgProgress', 'PkgReader', 'Sfo', 'Xts'):
-        if not (b4s_pkg / f'{name}.java').is_file():
-            sys.exit(f'STOP: missing {b4s_pkg / name}.java (B4S-Android)')
-        shutil.copyfile(b4s_pkg / f'{name}.java', pkg_dst / f'{name}.java')
-    if not (here / 'bsr_pkg_import.kt').is_file():
-        sys.exit(f'STOP: missing {here / "bsr_pkg_import.kt"}')
-    shutil.copyfile(here / 'bsr_pkg_import.kt', java / 'data/session/PkgImport_bsr.kt')
-    def first_run_pkg(t):
-        if 'bsr-android-pkg' in t:
-            return t
-        t = once(t, '    onChooseUpdate: () -> Unit,\n    onConfirm: () -> Unit,\n) {\n',
-                 '    onChooseUpdate: () -> Unit,\n    onConfirm: () -> Unit,\n'
-                 '    onChoosePkgGame: () -> Unit = {}, // bsr-android-pkg\n    onChoosePkgUpdate: () -> Unit = {},\n) {\n',
-                 'FirstRunScreen parameters')
-        t = once(t, '    val prefs = remember(context) { GamePrefs(context) }\n',
-                 '    val prefs = remember(context) { GamePrefs(context) }\n'
-                 '    var pkgMode by remember { mutableStateOf(prefs.raw.getString("bsr_source_mode", "folder") == "pkg") } // bsr-android-pkg\n',
-                 'FirstRunScreen pkg mode')
-        t = once(t, '            EntryCard(\n                title = stringResource(R.string.first_run_game_folder),\n',
-                 '            SourceSwitch(pkgMode) { pkg -> // bsr-android-pkg: Load Folder / Load PKG\n'
-                 '                pkgMode = pkg\n'
-                 '                prefs.raw.edit().putString("bsr_source_mode", if (pkg) "pkg" else "folder").apply()\n'
-                 '            }\n'
-                 '            EntryCard(\n                title = if (pkgMode) "Game PKG" else stringResource(R.string.first_run_game_folder),\n',
-                 'FirstRunScreen game card title')
-        t = once(t, '                desc = null,\n                identity = identity,\n                onClick = onChooseGame,\n',
-                 '                desc = if (pkgMode) "The game\'s .pkg (fake-signed, CUSA01159), played straight from the file: nothing is unpacked." else null,\n'
-                 '                identity = identity,\n                onClick = if (pkgMode) onChoosePkgGame else onChooseGame,\n',
-                 'FirstRunScreen game card')
-        t = once(t, '                title = stringResource(R.string.first_run_update_folder),\n',
-                 '                title = if (pkgMode) "Update PKG" else stringResource(R.string.first_run_update_folder),\n',
-                 'FirstRunScreen update card title')
-        t = once(t, '                desc = stringResource(R.string.first_run_update_desc),\n                identity = null,\n                onClick = onChooseUpdate,\n',
-                 '                desc = if (pkgMode) "Optional: the update\'s .pkg (01.02), read together with the game\'s .pkg." else stringResource(R.string.first_run_update_desc),\n'
-                 '                identity = null,\n                onClick = if (pkgMode) onChoosePkgUpdate else onChooseUpdate,\n',
-                 'FirstRunScreen update card')
-        return t.rstrip('\n') + '\n' + FIRST_RUN_SWITCH
-    edit(java / 'feature/firstrun/FirstRunScreen.kt', first_run_pkg)
-    def main_activity_pkg(t):
-        if 'PkgImport' in t:
-            return t
-        t = once(t, 'import com.gow3.android.data.session.GameFolderManager\n',
-                 'import com.gow3.android.data.session.GameFolderManager\nimport com.gow3.android.data.session.PkgImport\n',
-                 'MainActivity import')
-        t = once(t, '    private lateinit var logManager: LogManager\n',
-                 '    private lateinit var logManager: LogManager\n    private lateinit var pkgImport: PkgImport // bsr-android-pkg\n',
-                 'MainActivity field')
-        t = once(t, '        logManager = LogManager(this)\n',
-                 '        logManager = LogManager(this)\n        pkgImport = PkgImport(this)\n'
-                 '        pkgImport.requireUpdateIfMissing() // bsr-android-pkgupdate: a base .pkg without its update blocks the launcher\n', 'MainActivity init')
-        t = once(t, '                        onChooseUpdate = { gameFolderManager.chooseUpdateFolder() },\n                        onConfirm = { showFirstRun = false },\n',
-                 '                        onChooseUpdate = { gameFolderManager.chooseUpdateFolder() },\n                        onConfirm = { showFirstRun = false },\n'
-                 '                        onChoosePkgGame = { pkgImport.chooseGamePkg() },\n'
-                 '                        onChoosePkgUpdate = { pkgImport.chooseUpdatePkg() },\n',
-                 'MainActivity first-run pkg callbacks')
-        t = once(t, '        gameFolderManager.onPermissionResult(requestCode, grantResults)\n',
-                 '        if (pkgImport.onPermissionResult(requestCode, grantResults)) return\n'
-                 '        gameFolderManager.onPermissionResult(requestCode, grantResults)\n', 'MainActivity permissions')
-        return once(t, '        gameFolderManager.onFolderResult(requestCode, resultCode, data)\n',
-                    '        if (pkgImport.onActivityResult(requestCode, resultCode, data)) return\n'
-                    '        gameFolderManager.onFolderResult(requestCode, resultCode, data)\n', 'MainActivity results')
-    edit(java / 'MainActivity.kt', main_activity_pkg)
-
-    # bsr-android-statusbar: the strip behind the status bar stayed black above the violet gradient
-    # (Pixel 7 Pro); the status bar and the window background get the gradient's top colour.
-    def main_activity_statusbar(t):
-        if 'bsr-android-statusbar' in t:
-            return t
-        m = re.search(r'^( *)window\.statusBarColor = (.+)\n', t, re.M)
-        if not m:
-            print('bsr-android-statusbar: window.statusBarColor not found in MainActivity.kt; status bar left as it was')
-            return t
-        # A fixed colour: LauncherColors can still hold the theme's start values (black) in onCreate,
-        # before setContent; 0xFF321167 is the gradient's colour right under the status bar.
-        ind = m.group(1)
-        return (t[:m.start()]
-                + f'{ind}window.statusBarColor = 0xFF321167.toInt() // bsr-android-statusbar: the gradient\'s top\n'
-                + f'{ind}window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF321167.toInt()))\n'
-                # The launcher runs with the status bar hidden; with targetSdk 28 the strip of the
-                # camera cutout then stays black (letterboxed). Short edges: the window covers it.
-                + f'{ind}if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {{\n'
-                + f'{ind}    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES\n'
-                + f'{ind}}}\n'
-                + t[m.end():])
-    edit(java / 'MainActivity.kt', main_activity_statusbar)
+    apply_pkg(main_, java, BSR_GAME) # bsr-android-port: shared with the other ports (reo_launcher.py)
 
     # Profile picture: Masamune's portrait instead of the initial.
     def avatar(t):
@@ -1201,160 +1517,7 @@ def main():
         for f in files:
             print('  ' + str(f.relative_to(custom)))
 
-    # bsr-android-ui2: the launcher as redesigned on the canvas (Home from bsr_home_ui2.kt, over
-    # bsr_launcher_custom's), Bebas Neue (SIL OFL 1.1) for Home's labels and the tab names,
-    # Settings without the GRAPHICS tab (its settings show under GENERAL) and without Lossless.dll
-    # (on Home now).
-    here2 = Path(__file__).resolve().parent
-    for name in ('bsr_home_ui2.kt', 'bsr_bebas_neue.ttf'):
-        if not (here2 / name).is_file():
-            sys.exit(f'STOP: missing {here2 / name}')
-    shutil.copyfile(here2 / 'bsr_home_ui2.kt', java / 'feature/home/HomeScreen.kt')
-    (main_ / 'res/font').mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(here2 / 'bsr_bebas_neue.ttf', main_ / 'res/font/bebas_neue.ttf')
-    def ui2_components(t):
-        if 'LocalSectionLabelStyle' in t:
-            return t
-        return once(t, 'internal fun SectionLabel(label: String) {\n    Text(label, color = LauncherColors.gold, fontFamily = FontFamily.Serif, fontSize = 11.sp,\n',
-                    '/** bsr-android-ui2: a screen can give its section labels another style (Home: Bebas Neue). */\n'
-                    'internal val LocalSectionLabelStyle = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.text.TextStyle?> { null }\n\n'
-                    '@Composable\n'
-                    'internal fun SectionLabel(label: String) {\n'
-                    '    LocalSectionLabelStyle.current?.let { Text(label, style = it); return }\n'
-                    '    Text(label, color = LauncherColors.gold, fontFamily = FontFamily.Serif, fontSize = 11.sp,\n',
-                    'SectionLabel').replace('@Composable\n/** bsr-android-ui2', '/** bsr-android-ui2')
-    edit(java / 'ui/components/LauncherComponents.kt', ui2_components)
-    def ui2_nav(t):
-        if 'NavBebas' in t:
-            return t
-        label = ('Text(label, color = if (selected) LauncherColors.textPrimary else LauncherColors.textMuted, fontSize = 9.sp, '
-                 'fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, letterSpacing = 0.3.sp, maxLines = 1)')
-        if t.count(label) < 1:
-            sys.exit('STOP: tab label (LauncherScreen.kt) not found')
-        t = t.replace(label, 'Text(label.uppercase(), color = if (selected) LauncherColors.textPrimary else LauncherColors.textMuted, '
-                             'fontFamily = NavBebas, fontSize = 15.sp, letterSpacing = 0.6.sp, maxLines = 1)')
-        t = once(t, '            .weight(1f)\n            .height(48.dp)\n            .clip(RoundedCornerShape(26.dp))\n',
-                 '            .weight(1f)\n            .height(56.dp)\n            .clip(RoundedCornerShape(28.dp))\n', 'tab height')
-        return t.rstrip('\n') + '\n\n/** bsr-android-ui2: tab names in Bebas Neue. */\n' \
-            'private val NavBebas = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.bebas_neue))\n'
-    edit(java / 'ui/LauncherScreen.kt', ui2_nav)
-    # bsr-android-ui7: the phone layout's Scaffold keeps only the navigation bar's inset: the status bar is hidden,
-    # and Home leaves room for the camera cutout itself (bsr_home_ui2.kt), so the screens sit higher.
-    def ui7_insets(t):
-        if 'bsr-android-ui7' in t:
-            return t
-        t = once(t, '            Scaffold(\n                containerColor = Color.Transparent,\n',
-                 '            Scaffold(\n                containerColor = Color.Transparent,\n'
-                 '                contentWindowInsets = androidx.compose.foundation.layout.WindowInsets.navigationBars, // bsr-android-ui7\n',
-                 'LauncherScreen Scaffold insets')
-        i = t.index('\nimport ') + 1
-        return t[:i] + 'import androidx.compose.foundation.layout.navigationBars // bsr-android-ui7\n' + t[i:]
-    edit(java / 'ui/LauncherScreen.kt', ui7_insets)
-    def ui2_settings(t):
-        if 'bsr-android-ui4' in t:
-            return t
-        t = once(t, '        LaunchParams.categories().forEach { category ->\n',
-                 '        LaunchParams.categories().filter { it != LaunchCategory.AUDIO && it != LaunchCategory.GRAPHICS }.forEach { category -> // bsr-android-ui4: no AUDIO, no GRAPHICS tab (DRIVER keeps its own tab)\n',
-                 'Settings tabs')
-        # Resolution and FPS limit are chosen on Home only; GRAPHICS' other settings come under GENERAL.
-        t = once(t, '        val entries = settingsEntries(selected, LaunchParams.forCatalog(catalog))\n',
-                 '        // bsr-android-ui4: resolution and FPS limit are on Home; AUDIO has nothing. bsr-android-ui5:\n'
-                 '        // GRAPHICS\' settings (anisotropy, sharpening, picture fit) are left out; their defaults stay.\n'
-                 '        val shownCategory = if (selected == LaunchCategory.AUDIO || selected == LaunchCategory.GRAPHICS) LaunchCategory.GENERAL else selected\n'
-                 '        val shownParams = LaunchParams.forCatalog(catalog).filter { it.key != "render_resolution" && it.key != "fps_limit" }\n'
-                 '        val entries = settingsEntries(shownCategory, shownParams)\n',
-                 'Settings entries')
-        # bsr-android-pkgread: GENERAL shows the LOAD PKG box under the folders box (the GPU driver has its DRIVER tab).
-        t = once(t, '        Text(stringResource(R.string.launch_parameters_footer)',
-                 '        if (shownCategory == LaunchCategory.GENERAL) BsrPkgBox() // bsr-android-pkgread: Game / Update / DLC from .pkg files\n'
-                 '        Text(stringResource(R.string.launch_parameters_footer)',
-                 'Settings pkg box')
-        t = t.rstrip('\n') + '\n' + BSR_PKG_BOX
-        # bsr-android-ui5: no Language row (the launcher follows the system language).
-        t = once(t, '                            if (entry.slotId == "language") {\n',
-                 '                            if (false && entry.slotId == "language") { // bsr-android-ui5: no Language row\n',
-                 'Settings language row')
-        t = once(t, '                if (selected == LaunchCategory.GENERAL) {\n                    LosslessImportRow(\n',
-                 '                if (false) { // bsr-android-ui4: Lossless.dll is on Home\n                    LosslessImportRow(\n',
-                 'Settings Lossless row')
-        return once(t, 'private fun LosslessImportRow(', 'internal fun LosslessImportRow(', 'LosslessImportRow visibility')
-    edit(java / 'feature/settings/SettingsScreen.kt', ui2_settings)
-    # bsr-android-about: About without the GitHub card (it pointed at the DmC port's repository): an About box
-    # with the app's version and the credits (the GPL attribution stays), and "Special Thanks to PotatoRecomp"
-    # at the bottom. The launcher's own name for its maker is Quina.
-    def about(t):
-        if 'bsr-android-about' in t:
-            return t
-        t = once(t, '        Text(stringResource(R.string.about_version_fmt, BuildConfig.VERSION_NAME), color = LauncherColors.gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)\n',
-                 '', 'About version line')
-        t = once(t, '        Text(stringResource(R.string.about_description), color = LauncherColors.textMuted, fontSize = 13.sp, lineHeight = 19.sp)\n',
-                 '', 'About description line')
-        t = once(t, '        GitHubCard()\n', '        BsrAboutCard() // bsr-android-about: version and credits instead of GitHub\n'
-                 '        BsrDonateCard() // bsr-android-donate: Saweria, PayPal, USDT on Solana\n', 'About GitHub card')
-        i = t.index('        // 第三方许可入口暂隐藏')
-        t = t[:i] + ('        Text("Special Thanks to PotatoRecomp", color = LauncherColors.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold,\n'
-                     '            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),\n'
-                     '            textAlign = androidx.compose.ui.text.style.TextAlign.Center) // bsr-android-about\n') + t[i:]
-        if 'import androidx.compose.foundation.clickable\n' not in t:
-            t = once(t, 'import androidx.compose.foundation.border\n',
-                     'import androidx.compose.foundation.border\nimport androidx.compose.foundation.clickable\n', 'About import clickable')
-        if 'import androidx.compose.foundation.layout.fillMaxWidth\n' not in t:
-            t = once(t, 'import androidx.compose.foundation.layout.padding\n',
-                     'import androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.layout.fillMaxWidth\n', 'About import')
-        return t.rstrip('\n') + '\n' + BSR_ABOUT_CARD
-    edit(java / 'feature/about/AboutScreen.kt', about)
-    # bsr-android-about: "lxnis" in what the launcher shows becomes "Quina" (the app id stays com.lxnis.basara4:
-    # changing it would install a second app beside this one, without its saves and settings).
-    if (java / 'data/model/ProjectRepo.kt').is_file():
-        edit(java / 'data/model/ProjectRepo.kt', lambda t: t.replace('const val OWNER = "lxnis"', 'const val OWNER = "quina"'))
-    # bsr-android-ui4: 1080p (the game's own size, "native") as the last resolution profile.
-    edit(java / 'data/model/MobilePresets.kt', lambda t: t if 'bsr-android-ui4' in t else once(t,
-         '        MobilePreset("720p", R.string.mobile_preset_balanced),\n',
-         '        MobilePreset("720p", R.string.mobile_preset_balanced),\n'
-         '        MobilePreset("native", R.string.param_option_native), // bsr-android-ui4: 1080p, no resolution patch\n'
-         '        MobilePreset("1440p", R.string.param_option_1440p), // bsr-android-reso1440: 2K, for fast GPUs\n',
-         'MobilePresets 1080p'))
-    def ui3_mods(t):
-        if 'bsr-android-ui3' in t:
-            return t
-        t = once(t, '                BsrWideCard() // bsr-android-widetoggle\n',
-                 '                // bsr-android-ui3: Widescreen is on Home.\n', 'Patches widescreen card')
-        return once(t, '                for (group in PatchGroup.entries) {\n',
-                    '                // bsr-android-ui3: resolution (Home) and frame rate (Settings, PERFORMANCE) are chosen there.\n'
-                    '                for (group in PatchGroup.entries.filter { it != PatchGroup.RESOLUTION && it != PatchGroup.FRAME_RATE }) {\n',
-                    'Patches groups')
-    edit(java / 'feature/mods/ModsScreen.kt', ui3_mods)
-
-    # bsr-android-violet: violet over every colour, own files included.
-    tinted = 0
-    for path in [p for p in main_.rglob('*') if p.is_file() and p.suffix in ('.xml', '.kt', '.java')]:
-        text = path.read_text(encoding='utf-8')
-        new = violet(text)
-        if new != text:
-            path.write_text(new, encoding='utf-8')
-            tinted += 1
-    print(f'Sengoku Basara launcher: violet in {tinted} files')
-
-    # bsr-android-ui3: violet into dark purple. Background from violet at the top to dark purple,
-    # darker purple cards, primary buttons as a violet gradient.
-    def ui3_colors(t):
-        if 'bsr-android-ui3' in t:
-            return t
-        t = once(t, '    val backgroundTop = Color(0xFF140B26)\n', '    val backgroundTop = Color(0xFF3A1478) // bsr-android-ui3\n', 'backgroundTop')
-        t = once(t, '    val backgroundBottom = Color(0xFF08050F)\n', '    val backgroundBottom = Color(0xFF0C0518)\n', 'backgroundBottom')
-        t = once(t, '    val surface = Color(0xFF1a1033)\n', '    val surface = Color(0xFF1E0F3D)\n', 'surface')
-        t = once(t, '    val navSurface = Color(0xFF221545)\n', '    val navSurface = Color(0xFF2A1656)\n', 'navSurface')
-        return once(t, '            .background(if (primary) LauncherColors.crimson else LauncherColors.navSurface)\n',
-                    '            .background(if (primary) androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF9B4DFF), Color(0xFF5B21B6)))\n'
-                    '                else androidx.compose.ui.graphics.SolidColor(LauncherColors.navSurface))\n', 'ActionButton')
-    edit(java / 'ui/components/LauncherComponents.kt', ui3_colors)
-    def ui3_background(t):
-        if 'bsr-android-ui3' in t:
-            return t
-        return once(t, '.background(Brush.radialGradient(listOf(LauncherColors.backgroundTop.copy(alpha = 0.55f), LauncherColors.backgroundBottom.copy(alpha = 0.85f)), radius = 950f)),',
-                    '.background(Brush.verticalGradient(listOf(LauncherColors.backgroundTop.copy(alpha = 0.82f), LauncherColors.backgroundBottom.copy(alpha = 0.95f)))), // bsr-android-ui3',
-                    'launcher background')
-    edit(java / 'ui/LauncherScreen.kt', ui3_background)
+    apply_ui(dst, main_, java, BSR_GAME) # bsr-android-port: shared with the other ports (reo_launcher.py)
 
 
 if __name__ == '__main__':
