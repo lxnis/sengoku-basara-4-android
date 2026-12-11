@@ -4272,6 +4272,34 @@ PDSEQ_C_NEW = ('            if (display_pass) {\n'
                '                    dump_index = 0;\n'
                '                }\n')
 
+# bsr-android-tasksetmask: GOW3_THOR_CPUS (BSR_PIN=1) went to `taskset -c <list>`, which Android's toybox taskset
+# does not have ("taskset: Unknown option 'c'", the game stopped with 1 on the MediaTek Seeker). The list (4,5,6,7
+# or 3-7) becomes a hex mask (f0), which every taskset takes.
+TASKSET_OLD = '        [ -n "${GOW3_THOR_CPUS:-}" ] && set -- /system/bin/taskset -c "$GOW3_THOR_CPUS" "$@"\n'
+TASKSET_NEW = (
+    '        if [ -n "${GOW3_THOR_CPUS:-}" ]; then # bsr-android-tasksetmask: toybox taskset takes a hex mask only\n'
+    '            thor_mask=0 thor_ifs=$IFS; IFS=,\n'
+    '            for thor_c in $GOW3_THOR_CPUS; do\n'
+    '                case $thor_c in *-*) thor_a=${thor_c%-*} thor_b=${thor_c#*-} ;; *) thor_a=$thor_c thor_b=$thor_c ;; esac\n'
+    '                while [ "$thor_a" -le "$thor_b" ]; do thor_mask=$((thor_mask | (1 << thor_a))); thor_a=$((thor_a + 1)); done\n'
+    '            done\n'
+    '            IFS=$thor_ifs\n'
+    '            set -- /system/bin/taskset "$(printf %x "$thor_mask")" "$@"\n'
+    '            echo "CPU pinning: cores $GOW3_THOR_CPUS (taskset mask $(printf %x "$thor_mask"))"\n'
+    '        fi\n')
+
+
+# bsr-android-pinmtk: BSR_PIN on by default on MediaTek. The Seeker (MT6878, 4 x A55 + 4 big) ran at 17-24 fps while
+# running with the game unpinned (GPU 60-70 % idle: the game threads on the little cores), 29.6-30 fps pinned to
+# 4-7. The Pixel 7 Pro was slower pinned, so other SoCs stay unpinned; BSR_PIN=0/1 in bsr.env still decides.
+PINMTK_OLD = '    if [ -z "${GOW3_THOR_CPUS:-}" ] && [ "${BSR_PIN:-0}" = 1 ]; then\n'
+PINMTK_NEW = ('    case "$(getprop ro.soc.manufacturer 2>/dev/null)$(getprop ro.hardware 2>/dev/null)" in # bsr-android-pinmtk\n'
+              '        *[Mm]edia[Tt]ek*|*mt[0-9]*) bsr_pin_default=1 ;;\n'
+              '        *) bsr_pin_default=0 ;;\n'
+              '    esac\n'
+              '    if [ -z "${GOW3_THOR_CPUS:-}" ] && [ "${BSR_PIN:-$bsr_pin_default}" = 1 ]; then\n')
+
+
 def main():
     src = ROOT / 'src'
     if not (src / 'runtime_sds.c').exists():
@@ -4927,6 +4955,22 @@ def main():
         text = replace_once(text, PDSEQ_C_OLD, PDSEQ_C_NEW, 'vk_rasterizer.cpp pass dump frames')
         write(path, text, crlf)
         print('vk_rasterizer.cpp: patched (GOW3_PASS_DUMP_FRAMES: several frames of pass dumps)')
+
+    path = ROOT / 'tools' / 'android' / 'device' / 'run-bionic.sh'
+    text, crlf = read(path)
+    if 'bsr-android-tasksetmask' in text:
+        print('tools/android/device/run-bionic.sh (taskset mask): already patched')
+    else:
+        write(path, replace_once(text, TASKSET_OLD, TASKSET_NEW, 'run-bionic.sh taskset'), crlf)
+        print('tools/android/device/run-bionic.sh: patched (BSR_PIN: taskset with a hex mask)')
+
+    path = ROOT / 'tools' / 'android' / 'device' / 'run-bionic.sh'
+    text, crlf = read(path)
+    if 'bsr-android-pinmtk' in text:
+        print('tools/android/device/run-bionic.sh (MediaTek pinning): already patched')
+    else:
+        write(path, replace_once(text, PINMTK_OLD, PINMTK_NEW, 'run-bionic.sh MediaTek pinning'), crlf)
+        print('tools/android/device/run-bionic.sh: patched (BSR_PIN on by default on MediaTek)')
 
 
 if __name__ == '__main__':

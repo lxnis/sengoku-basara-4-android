@@ -140,6 +140,6 @@
  src/runtime_tr.c                                                                             |  777 +++++++++++++++++++++++++++++++++++
  src/runtime_wa.c                                                                             |  497 +++++++++++++++++++++++
  tools/android/build_bionic.sh                                                                |    2 +-
- tools/android/device/run-bionic.sh                                                           |  446 +++++++++++++++++++-
+ tools/android/device/run-bionic.sh                                                           |  457 ++++++++++++++++++++-
  tools/android/runtime/runtime-manifest.bionic.json                                           |    4 +-
- 144 files changed, 15754 insertions(+), 363 deletions(-)
+ 144 files changed, 15764 insertions(+), 364 deletions(-)

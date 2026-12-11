@@ -1,7 +1,7 @@
 # Sources
 
 The Android runtime and launcher are built from these upstream trees plus the changes in `patches/`
-(text files; images of the upstream launchers are left out). Generated 2026-12-10.
+(text files; images of the upstream launchers are left out). Generated 2026-12-11.
 
 | Tree | Upstream | Commit | Changes |
 |---|---|---|---|

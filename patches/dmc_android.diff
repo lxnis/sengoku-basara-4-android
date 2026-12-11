@@ -19283,7 +19283,7 @@ index 38ea7e6..21d9bc4 100644
      -o "$out/bin/gow3-probe"
  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/android/build/kgsl_chip_id.c -pie \
 diff --git a/tools/android/device/run-bionic.sh b/tools/android/device/run-bionic.sh
-index 17bc475..358ae08 100755
+index 17bc475..2242f59 100755
 --- a/tools/android/device/run-bionic.sh
 +++ b/tools/android/device/run-bionic.sh
 @@ -57,13 +57,233 @@ if [ -f "$launch_env" ]; then
@@ -19783,6 +19783,24 @@ index 17bc475..358ae08 100755
              echo "Re-run launch_env.py for this game before starting." >&2
              exit 2
          fi
+@@ -240,7 +680,16 @@ case ${1:-game} in
+     game)
+         set -- "$bionic/bin/gow3-probe"
+         # GOW3_THOR_CPUS：游戏可用的 CPU（taskset -c list），例如 3-7 只大核。
+-        [ -n "${GOW3_THOR_CPUS:-}" ] && set -- /system/bin/taskset -c "$GOW3_THOR_CPUS" "$@"
++        if [ -n "${GOW3_THOR_CPUS:-}" ]; then # bsr-android-tasksetmask: toybox taskset takes a hex mask only
++            thor_mask=0 thor_ifs=$IFS; IFS=,
++            for thor_c in $GOW3_THOR_CPUS; do
++                case $thor_c in *-*) thor_a=${thor_c%-*} thor_b=${thor_c#*-} ;; *) thor_a=$thor_c thor_b=$thor_c ;; esac
++                while [ "$thor_a" -le "$thor_b" ]; do thor_mask=$((thor_mask | (1 << thor_a))); thor_a=$((thor_a + 1)); done
++            done
++            IFS=$thor_ifs
++            set -- /system/bin/taskset "$(printf %x "$thor_mask")" "$@"
++            echo "CPU pinning: cores $GOW3_THOR_CPUS (taskset mask $(printf %x "$thor_mask"))"
++        fi
+         set -- "$@" "$base/data/boot-linked.bin" $patch_args
+         exec "$@" \
+             --content-profile "$base/data/content.bin" \
 diff --git a/tools/android/runtime/runtime-manifest.bionic.json b/tools/android/runtime/runtime-manifest.bionic.json
 index 4becc43..0b61af5 100644
 --- a/tools/android/runtime/runtime-manifest.bionic.json
